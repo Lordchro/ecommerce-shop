@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TechShop — Boutique tech en ligne</title>
+  <meta name="description" content="TechShop : votre boutique en ligne de produits high-tech — audio, accessoires, ordinateurs et plus encore." />
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('techshop-settings') || '{}');
+        if (s && s.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        if (s && s.language) document.documentElement.lang = s.language;
+      } catch (e) { /* réglages illisibles : thème par défaut */ }
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ============================ HEADER (fixe) ============================ -->
+  <header class="site-header">
+    <div class="header-inner">
+      <!-- Logo / nom de la boutique -->
+      <a href="index.html" class="logo">
+        <span class="logo-mark" aria-hidden="true">⚡</span>
+        <span class="logo-text">TechShop</span>
+      </a>
+
+      <!-- Barre de recherche produits -->
+      <form class="search-bar" id="search-form" role="search">
+        <input
+          type="search"
+          id="search-input"
+          class="search-input"
+          placeholder="Rechercher un produit…"
+          aria-label="Rechercher un produit"
+        />
+        <button type="submit" class="search-button" aria-label="Lancer la recherche">🔍</button>
+      </form>
+
+      <!-- Liens d'action : panier avec compteur + paramètres (tout à droite) -->
+      <nav class="header-actions">
+        <button type="button" class="cart-button" id="cart-button" aria-label="Ouvrir le panier">
+          <span aria-hidden="true">🛒</span>
+          <span class="cart-label">Panier</span>
+          <span class="cart-count" id="cart-count">0</span>
+        </button>
+        <button type="button" class="settings-button" id="settings-button" aria-label="Ouvrir les paramètres" title="Paramètres">⚙️</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============================ HERO ============================ -->
+  <section class="hero">
+    <div class="hero-content">
+      <h1>La tech de demain, <em>livrée aujourd'hui</em>.</h1>
+      <p>Audio, accessoires, ordinateurs et plus encore — le meilleur de la high-tech au meilleur prix, avec une livraison express.</p>
+      <a href="#catalogue" class="btn btn-primary" id="hero-cta">Découvrir la boutique</a>
+    </div>
+  </section>
+
+  <!-- ====================== BARRE DE FILTRES + TRI ====================== -->
+  <main class="catalogue">
+    <div class="filters-bar">
+      <!-- Filtres par catégorie : chips générées dynamiquement par app.js
+           depuis les catégories réelles des produits (casse normalisée) -->
+      <div class="filters" id="filters" role="tablist" aria-label="Filtres par catégorie">
+        <button class="chip is-active" data-category="all">Tous</button>
+      </div>
+
+      <!-- Tri par prix (détecté par l'API sur le paramètre ?sort=) -->
+      <div class="sort-wrap">
+        <label for="sort-select">Trier par</label>
+        <select id="sort-select">
+          <option value="price-asc">Prix croissant</option>
+          <option value="price-desc">Prix décroissant</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Grille produits : remplie dynamiquement par JS -->
+  <div id="product-count" class="product-count"></div>
+
+    <div id="products-grid" class="products-grid" aria-busy="true"></div>
+  </main>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer class="site-footer">
+    <p>© 2026 TechShop — Boutique de démonstration.</p>
+  </footer>
+
+  <!-- ============ OVERLAY (voile de fond quand le tiroir est ouvert) ============ -->
+  <div class="cart-overlay" id="cart-overlay" hidden></div>
+
+  <!-- ==================== TIROIR LATÉRAL PANIER (masqué par défaut) ==================== -->
+  <aside id="cart-drawer" class="cart-drawer" aria-hidden="true" aria-label="Panier">
+    <div class="drawer-header">
+      <h2>Votre panier</h2>
+      <button type="button" class="cart-close" id="cart-close" aria-label="Fermer le panier">✕</button>
+    </div>
+
+    <!-- Liste des articles (remplie par JS) -->
+    <ul class="cart-items" id="cart-items"></ul>
+
+    <!-- Pied du tiroir : total + finalisation -->
+    <div class="drawer-footer">
+      <div class="cart-total">
+        <span>Total</span>
+        <strong id="cart-total">0,00 €</strong>
+      </div>
+      <button type="button" class="btn btn-primary" id="checkout-button" disabled>
+        Passer la commande
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== MODALE DE COMMANDE (formulaire client) ==================== -->
+  <div class="checkout-modal" id="checkout-modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
+      <div class="modal-header">
+        <h2 id="checkout-title">Finaliser ma commande</h2>
+        <button type="button" class="modal-close" id="checkout-close" aria-label="Fermer">✕</button>
+      </div>
+
+      <p class="modal-summary">
+        <span id="checkout-count"></span> article(s) — <strong id="checkout-total"></strong>
+      </p>
+
+      <form id="checkout-form" novalidate>
+        <!-- Nom complet -->
+        <div class="form-field">
+          <label for="customer-name">Nom complet</label>
+          <input type="text" id="customer-name" name="customerName" required placeholder="Marie Dupont" />
+          <small class="field-error" id="error-customerName"></small>
+        </div>
+
+        <!-- Email -->
+        <div class="form-field">
+          <label for="customer-email">Email</label>
+          <input type="email" id="customer-email" name="customerEmail" required placeholder="marie@exemple.fr" />
+          <small class="field-error" id="error-customerEmail"></small>
+        </div>
+
+        <!-- Adresse de livraison -->
+        <div class="form-field">
+          <label for="customer-address">Adresse de livraison</label>
+          <textarea id="customer-address" name="customerAddress" required rows="3" placeholder="12 rue de la République, 69002 Lyon"></textarea>
+          <small class="field-error" id="error-customerAddress"></small>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="checkout-cancel">Annuler</button>
+          <button type="submit" class="btn btn-primary">Valider la commande</button>
+        </div>
+
+        <!-- Message de confirmation après envoi -->
+        <p class="checkout-success" id="checkout-success" hidden>
+          ✅ Commande envoyée ! Un email de confirmation vous a été adressé.
+        </p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Logique front : paramètres partagés, puis chargement produits, panier, filtres, tri, commande -->
+  <script src="js/settings.js"></script>
+  <script src="js/app.js"></script>
+
+</body>
+</html>

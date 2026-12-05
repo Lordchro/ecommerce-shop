@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administration - TechShop</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
+    <script>
+      (function () {
+        try {
+          var s = JSON.parse(localStorage.getItem('techshop-settings') || '{}');
+          if (s && s.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+          if (s && s.language) document.documentElement.lang = s.language;
+        } catch (e) { /* réglages illisibles : thème par défaut */ }
+      })();
+    </script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-inner">
+            <a href="index.html" class="logo">
+                <span class="logo-mark" aria-hidden="true">⚡</span>
+                <span class="logo-text">TechShop</span>
+            </a>
+
+            <!-- Barre de recherche : redirige vers l'accueil avec ?q= (géré par settings.js) -->
+            <form class="search-bar" data-remote-search role="search">
+                <input type="search" class="search-input" placeholder="Rechercher un produit…" aria-label="Rechercher un produit" />
+                <button type="submit" class="search-button" aria-label="Lancer la recherche">🔍</button>
+            </form>
+
+            <!-- Actions : retour au site + paramètres (tout à droite) -->
+            <nav class="header-actions">
+                <a href="index.html" class="admin-link">Retour au site</a>
+                <button type="button" class="settings-button" id="settings-button" aria-label="Ouvrir les paramètres" title="Paramètres">⚙️</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="catalogue">
+        <h2>Gestion de la boutique</h2>
+
+        <!-- Authentification admin : le mot de passe est envoyé dans le header x-admin-key -->
+        <section class="admin-section">
+            <h3>Authentification</h3>
+            <form id="admin-auth-form" class="admin-auth-form">
+                <div class="form-group">
+                    <label for="admin-key">Mot de passe Admin</label>
+                    <input type="password" id="admin-key" name="adminKey" autocomplete="current-password" placeholder="Mot de passe administrateur" required>
+                </div>
+                <p class="admin-auth-hint">Ce mot de passe est transmis dans le header <code>x-admin-key</code> pour autoriser l'ajout, la modification et la suppression de produits.</p>
+            </form>
+        </section>
+
+        <!-- Formulaire pour ajouter / modifier un produit -->
+        <section class="admin-section">
+            <h3 id="product-form-title">Ajouter un nouveau produit</h3>
+            <form id="product-form">
+                <div class="form-group">
+                    <label for="name">Nom du produit</label>
+                    <input type="text" id="name" name="name" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="category">Catégorie</label>
+                    <select id="category" name="category" required>
+                        <option value="">Sélectionner une catégorie</option>
+                        <option value="audio">Audio</option>
+                        <option value="accessoires">Accessoires</option>
+                        <option value="peripheriques">Périphériques</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="price">Prix (€)</label>
+                    <input type="number" id="price" name="price" step="0.01" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="image">URL de l'image</label>
+                    <input type="url" id="image" name="image" placeholder="https://example.com/image.jpg">
+                </div>
+                
+                <div class="form-group">
+                    <label for="description">Description</label>
+                    <textarea id="description" name="description" rows="3"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="stock">Stock</label>
+                    <input type="number" id="stock" name="stock" value="10" min="0">
+                </div>
+                
+                <button type="submit" class="btn btn-primary" id="product-submit">Ajouter le produit</button>
+                <button type="button" class="btn btn-ghost" id="product-cancel-edit" hidden>Annuler la modification</button>
+            </form>
+        </section>
+
+        <!-- Tableau des produits (modifier / supprimer) -->
+        <section class="admin-section">
+            <h3>Produits existants</h3>
+            <table id="products-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nom</th>
+                        <th>Catégorie</th>
+                        <th>Prix (€)</th>
+                        <th>Stock</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="products-tbody">
+                    <!-- Les produits seront affichés ici -->
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Tableau des commandes -->
+        <section class="admin-section">
+            <h3>Commandes passées</h3>
+            <table id="orders-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Date</th>
+                        <th>Client</th>
+                        <th>Articles</th>
+                        <th>Total (€)</th>
+                    </tr>
+                </thead>
+                <tbody id="orders-tbody">
+                    <!-- Les commandes seront affichées ici -->
+                </tbody>
+            </table>
+        </section>
+    </main>
+
+    <script src="js/settings.js"></script>
+    <script src="js/admin.js"></script>
+</body>
+</html>

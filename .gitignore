@@ -1,0 +1,13 @@
+# Dépendances
+node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Fichiers temporaires
+.tmp*
+*.tmp
+
+# Environnement
+.env

@@ -1,0 +1,5 @@
+À la fin de chaque tâche réussie (ou dès que le contexte approche de 80 000 tokens), mets automatiquement à jour le fichier HANDOFF.md à la racine du projet de façon très concise avec :
+1. L'objectif actuel
+2. Ce qui vient d'être fait et les fichiers modifiés
+3. Les commandes ou tests qui fonctionnent
+4. La prochaine étape exacte à exécuter

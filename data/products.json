@@ -1,0 +1,92 @@
+[
+  {
+    "id": 1,
+    "name": "Laptop Pro 14\"",
+    "category": "Ordinateurs",
+    "price": 1499.99,
+    "image": "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?q=80&w=800&auto=format&fit=crop",
+    "description": "Laptop ultra-fin 14\" avec écran Retina, 16 Go de RAM, 512 Go SSD et une autonomie de 18 h. Idéal pour la création et le développement.",
+    "stock": 12
+  },
+  {
+    "id": 2,
+    "name": "Smartphone X15 Pro",
+    "category": "Téléphones",
+    "price": 999,
+    "image": "https://images.unsplash.com/photo-1510558445639-8886278981ef?q=80&w=800&auto=format&fit=crop",
+    "description": "Smartphone 6,1\" avec triple capteur photo 50 Mpx, charge rapide 45 W et 256 Go de stockage. Le compagnon parfait au quotidien.",
+    "stock": 25
+  },
+  {
+    "id": 3,
+    "name": "Casque Audio Wireless Pro",
+    "category": "Audio",
+    "price": 349.9,
+    "image": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?q=80&w=800&auto=format&fit=crop",
+    "description": "Casque sans fil à réduction de bruit active, 30 h d'autonomie et son haute résolution. Confort premium pour le travail et les déplacements.",
+    "stock": 30
+  },
+  {
+    "id": 4,
+    "name": "Montre Connectée Fit S9",
+    "category": "Wearables",
+    "price": 399.99,
+    "image": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=800&auto=format&fit=crop",
+    "description": "Montre connectée avec GPS intégré, suivi du sommeil, plus de 100 modes sport et 18 h d'autonomie. Bracelet interchangeable inclus.",
+    "stock": 18
+  },
+  {
+    "id": 5,
+    "name": "Appareil Photo Mirrorless R5",
+    "category": "Photo",
+    "price": 2899,
+    "image": "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?q=80&w=800&auto=format&fit=crop",
+    "description": "Boîtier mirrorless 45 Mpx avec vidéo 8K, stabilisation 5 axes et autofocus IA. Pour les photographes et vidéastes exigeants.",
+    "stock": 5
+  },
+  {
+    "id": 6,
+    "name": "Enceinte Bluetooth Max",
+    "category": "Audio",
+    "price": 199.99,
+    "image": "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?q=80&w=800&auto=format&fit=crop",
+    "description": "Enceinte nomade 360° résistante à l'eau (IP67), 20 h d'autonomie et grave profond. Le son partout, même en plein air.",
+    "stock": 40
+  },
+  {
+    "id": 7,
+    "name": "Clavier Mécanique RGB",
+    "category": "Accessoires",
+    "price": 129.9,
+    "image": "https://images.unsplash.com/photo-1587829741351-2cf9c89b6a06?q=80&w=800&auto=format&fit=crop",
+    "description": "Clavier mécanique sans fil avec switches tactiles, rétroéclairage RGB personnalisable et silence optimisé. Frappe précise garantie.",
+    "stock": 55
+  },
+  {
+    "id": 8,
+    "name": "Souris Ergonomique MX",
+    "category": "Accessoires",
+    "price": 89.9,
+    "image": "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?q=80&w=800&auto=format&fit=crop",
+    "description": "Souris ergonomique sans fil avec capteur haute précision, molette à double mode et connexion multi-appareils (jusqu'à 3).",
+    "stock": 60
+  },
+  {
+    "id": 9,
+    "name": "saponification",
+    "category": "peripheriques",
+    "price": 50,
+    "image": "https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&w=600&q=80",
+    "description": "",
+    "stock": 10
+  },
+  {
+    "id": 10,
+    "name": "manette ps5 ",
+    "category": "peripheriques",
+    "price": 50,
+    "image": "https://i.otto.de/i/otto/b5e1c4dc-5139-5b0b-b385-87c0537811fc?h=1040&w=1102&sm=clamp&upscale=true&fmt=auto&qlt=40&unsharp=0,1,0.6,7",
+    "description": "Vivez une expérience de jeu incroyablement immersive grâce à la nouvelle manette pour PS5 de Sony, dotée du retour haptique et de gâchettes adaptatives. La manette sans fil DualSense comprend également un microphone intégré et la touche CREATE. Pour vous offrir une expérience de jeu aussi réaliste que possible, cette manette est dotée d'un niveau de confort et d'ergonomie optimal : vous oublierez même qu'elle est entre vos mains !",
+    "stock": 10
+  }
+]

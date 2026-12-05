@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Détails du produit – TechShop</title>
+  <!-- Google Fonts (Inter) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <!-- Main stylesheet -->
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('techshop-settings') || '{}');
+        if (s && s.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        if (s && s.language) document.documentElement.lang = s.language;
+      } catch (e) { /* réglages illisibles : thème par défaut */ }
+    })();
+  </script>
+</head>
+<body>
+  <!-- Header (même structure que index.html) -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">
+        <span class="logo-mark" aria-hidden="true">⚡</span>
+        <span class="logo-text">TechShop</span>
+      </a>
+
+      <!-- Barre de recherche : redirige vers l'accueil avec ?q= (géré par settings.js) -->
+      <form class="search-bar" data-remote-search role="search">
+        <input
+          type="search"
+          class="search-input"
+          placeholder="Rechercher un produit…"
+          aria-label="Rechercher un produit"
+        />
+        <button type="submit" class="search-button" aria-label="Lancer la recherche">🔍</button>
+      </form>
+
+      <!-- Actions : accueil + panier + paramètres (tout à droite) -->
+      <nav class="header-actions">
+        <a href="index.html" class="admin-link">Accueil</a>
+        <button type="button" class="cart-button" id="cart-button" aria-label="Ouvrir le panier">
+          <span aria-hidden="true">🛒</span>
+          <span class="cart-label">Panier</span>
+          <span class="cart-count" id="cart-count">0</span>
+        </button>
+        <button type="button" class="settings-button" id="settings-button" aria-label="Ouvrir les paramètres" title="Paramètres">⚙️</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Breadcrumb -->
+  <nav aria-label="Fil d’Ariane" class="breadcrumb">
+    <a href="index.html">Accueil</a> &gt;
+    <span id="breadcrumb-category"></span> &gt;
+    <span id="breadcrumb-title"></span>
+  </nav>
+
+  <!-- Product detail container -->
+   <main class="product-detail-container">
+     <div class="product-gallery" id="product-gallery"></div>
+     <section class="product-info" id="product-info">
+       <h1 id="product-title"></h1>
+       <span id="product-badge" class="badge badge--category"></span>
+       <p id="product-price" class="price"></p>
+       <p id="product-description" class="product-description"></p>
+
+       <!-- Option de quantité d'achat : compteur − / valeur / + -->
+       <div class="purchase-row">
+         <div class="qty-stepper" role="group" aria-label="Quantité d'achat">
+           <button type="button" class="qty-btn" id="qty-minus" aria-label="Diminuer la quantité">−</button>
+           <input class="qty-input" id="product-qty" type="number" min="1" step="1" value="1" aria-label="Quantité">
+           <button type="button" class="qty-btn" id="qty-plus" aria-label="Augmenter la quantité">+</button>
+         </div>
+         <button type="button" id="add-to-cart-btn" class="btn btn-primary">🛒 Ajouter au panier</button>
+       </div>
+      </section>
+    </main>
+
+    <!-- ============ OVERLAY (voile de fond quand le tiroir est ouvert) ============ -->
+    <div class="cart-overlay" id="cart-overlay" hidden></div>
+
+    <!-- ==================== TIROIR LATÉRAL PANIER ==================== -->
+    <aside id="cart-drawer" class="cart-drawer" aria-hidden="true" aria-label="Panier">
+      <div class="drawer-header">
+        <h2>Votre panier</h2>
+        <button type="button" class="cart-close" id="cart-close" aria-label="Fermer le panier">✕</button>
+      </div>
+
+      <!-- Liste des articles (remplie par JS) -->
+      <ul class="cart-items" id="cart-items"></ul>
+
+      <!-- Pied du tiroir : total + finalisation (le checkout se fait sur l'accueil) -->
+      <div class="drawer-footer">
+        <div class="cart-total">
+          <span>Total</span>
+          <strong id="cart-total">0,00 €</strong>
+        </div>
+        <a href="index.html" class="btn btn-primary">Finaliser sur l'accueil</a>
+      </div>
+    </aside>
+
+    <!-- Logique front : paramètres partagés, panier partagé puis page détail produit -->
+    <script src="js/settings.js"></script>
+    <script src="js/cart-store.js"></script>
+    <script src="js/product.js"></script>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "ecommerce-shop",
+  "version": "1.0.0",
+  "description": "Boutique e-commerce en Node.js + Express avec un frontend HTML/CSS/JS pur",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "ecommerce",
+    "express",
+    "node"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.22.3"
+  }
+}

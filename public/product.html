@@ -8,8 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
-  <!-- Main stylesheet -->
-  <link rel="stylesheet" href="css/style.css" />
+  <!-- Styles fractionnés : variables/reset (base) → header/tiroirs/modale (layout) → page détail produit (shop) -->
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/shop.css" />
   <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
   <script>
     (function () {
@@ -61,26 +63,86 @@
     <span id="breadcrumb-title"></span>
   </nav>
 
-  <!-- Product detail container -->
-   <main class="product-detail-container">
-     <div class="product-gallery" id="product-gallery"></div>
-     <section class="product-info" id="product-info">
-       <h1 id="product-title"></h1>
-       <span id="product-badge" class="badge badge--category"></span>
-       <p id="product-price" class="price"></p>
-       <p id="product-description" class="product-description"></p>
+  <!-- Product detail container : mise en page e-commerce 3 colonnes
+       (galerie | détails/variantes | bloc d'achat sticky) -->
+  <main class="product-detail-container">
 
-       <!-- Option de quantité d'achat : compteur − / valeur / + -->
-       <div class="purchase-row">
-         <div class="qty-stepper" role="group" aria-label="Quantité d'achat">
-           <button type="button" class="qty-btn" id="qty-minus" aria-label="Diminuer la quantité">−</button>
-           <input class="qty-input" id="product-qty" type="number" min="1" step="1" value="1" aria-label="Quantité">
-           <button type="button" class="qty-btn" id="qty-plus" aria-label="Augmenter la quantité">+</button>
-         </div>
-         <button type="button" id="add-to-cart-btn" class="btn btn-primary">🛒 Ajouter au panier</button>
-       </div>
-      </section>
-    </main>
+    <!-- ===== Colonne 1 : galerie (vignettes verticales + image principale) ===== -->
+    <section class="pd-gallery" aria-label="Galerie du produit">
+      <!-- Vignettes cliquables (remplies dynamiquement, cf. js/product.js étape 2) -->
+      <div class="gallery-thumbs" id="product-thumbs" role="list" aria-label="Vignettes du produit"></div>
+      <!-- Grande image principale (#product-gallery conservé : cible de product.js) -->
+      <div class="product-gallery" id="product-gallery"></div>
+    </section>
+
+    <!-- ===== Colonne centrale : détails, note, prix, variantes, caractéristiques ===== -->
+    <section class="product-info" id="product-info">
+      <h1 id="product-title"></h1>
+      <span id="product-badge" class="badge badge--category"></span>
+
+      <!-- Note / avis -->
+      <div class="rating-row" aria-label="Note et avis">
+        <span class="rating-stars" aria-hidden="true">★★★★<span class="rating-star-half">★</span></span>
+        <span class="rating-value">4,5</span>
+        <span class="rating-count">128 avis</span>
+      </div>
+
+      <div class="price-row-detail">
+        <p id="product-price" class="price"></p>
+        <!-- Soldes : ancien prix barré + badge -X% (remplis par product.js) -->
+        <span id="product-price-old" class="price-old" hidden></span>
+        <span id="product-sale-badge" class="sale-badge" hidden></span>
+      </div>
+
+      <p id="product-description" class="product-description"></p>
+
+      <!-- Sélecteur de variantes (boutons pilules) -->
+      <div class="variant-block">
+        <span class="variant-label" id="variant-label">Couleur :</span>
+        <div class="variant-pills" role="group" aria-labelledby="variant-label" id="variant-pills">
+          <button type="button" class="variant-pill is-active" data-variant="Noir">Noir</button>
+          <button type="button" class="variant-pill" data-variant="Argent">Argent</button>
+          <button type="button" class="variant-pill" data-variant="Bleu">Bleu</button>
+        </div>
+      </div>
+
+      <!-- Caractéristiques clés -->
+      <ul class="feature-list">
+        <li>Livraison et retour gratuits</li>
+        <li>Garantie constructeur 2 ans</li>
+        <li>Matériaux premium, conception soignée</li>
+        <li>Compatible avec tous les accessoires standard</li>
+      </ul>
+    </section>
+
+    <!-- ===== Colonne droite : bloc d'achat « sticky » ===== -->
+    <aside class="buy-box" aria-label="Options d'achat">
+      <!-- Livraison / retour -->
+      <div class="buy-shipping">
+        <p class="buy-shipping-line">🚚 <strong>Livraison et retour gratuits</strong></p>
+        <p class="buy-shipping-line">📦 Expédié sous 24 h — retour sous 30 jours</p>
+      </div>
+
+      <!-- Sélecteur de quantité (IDs conservés : cible de product.js) -->
+      <div class="qty-stepper" role="group" aria-label="Quantité d'achat">
+        <button type="button" class="qty-btn" id="qty-minus" aria-label="Diminuer la quantité">−</button>
+        <input class="qty-input" id="product-qty" type="number" min="1" step="1" value="1" aria-label="Quantité">
+        <button type="button" class="qty-btn" id="qty-plus" aria-label="Augmenter la quantité">+</button>
+      </div>
+
+      <!-- Boutons d'action -->
+      <div class="buy-actions">
+        <button type="button" id="add-to-cart-btn" class="btn btn-buy">🛒 Ajouter au panier</button>
+        <button type="button" id="buy-now-btn" class="btn btn-buy-now">Acheter maintenant</button>
+      </div>
+
+      <!-- Badges de réassurance -->
+      <div class="reassurance" aria-label="Réassurance">
+        <span class="reassurance-item">🔒 Paiement sécurisé</span>
+        <span class="reassurance-item">↩️ Retour sous 30 jours</span>
+      </div>
+    </aside>
+  </main>
 
     <!-- ============ OVERLAY (voile de fond quand le tiroir est ouvert) ============ -->
     <div class="cart-overlay" id="cart-overlay" hidden></div>
@@ -105,8 +167,9 @@
       </div>
     </aside>
 
-    <!-- Logique front : paramètres partagés, panier partagé puis page détail produit -->
+    <!-- Logique front : paramètres partagés, auth client, panier partagé puis page détail produit -->
     <script src="js/settings.js"></script>
+    <script src="js/auth.js"></script>
     <script src="js/cart-store.js"></script>
     <script src="js/product.js"></script>
   </body>

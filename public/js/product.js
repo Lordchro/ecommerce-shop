@@ -4,8 +4,12 @@
    - Charge le produit via GET /api/products/:id (corrige le
      bug de comparaison id nombre/chaîne de l'ancienne version)
    - Affiche image, nom, catégorie, prix, description, stock
+   - Galerie : vignettes cliquables (#product-thumbs) qui remplacent
+     l'image principale (#product-gallery) au clic
    - Sélection de quantité (plafonnée par le stock) et ajout au
      panier via js/cart-store.js (même format que index.html)
+   - Boutons d'action : « Ajouter au panier » + « Acheter maintenant »
+     (ajoute au panier puis redirige vers l'accueil / le checkout)
    - Tiroir panier : rendu, retrait d'article, total
    ============================================================ */
 
@@ -22,6 +26,36 @@
       style: 'currency',
       currency: currency === 'USD' ? 'USD' : 'EUR',
     }).format(Number(price) || 0);
+  }
+
+  /**
+   * Prix effectif du produit : prix soldé si la solde est active
+   * (onSale && discountPercent > 0), sinon prix normal.
+   */
+  function getSalePrice(product) {
+    const pct = Number(product.discountPercent) || 0;
+    if (product.onSale && pct > 0) {
+      return Math.round(product.price * (1 - pct / 100) * 100) / 100;
+    }
+    return Number(product.price) || 0;
+  }
+
+  /** Met à jour l'affichage du prix (soldé ou non) sur la page détail. */
+  function renderSalePrice(product) {
+    const priceEl = document.getElementById('product-price');
+    const oldEl = document.getElementById('product-price-old');
+    const badgeEl = document.getElementById('product-sale-badge');
+    const pct = Number(product.discountPercent) || 0;
+    const onSale = product.onSale && pct > 0;
+    if (priceEl) priceEl.textContent = formatPrice(getSalePrice(product));
+    if (oldEl) {
+      oldEl.hidden = !onSale;
+      oldEl.textContent = onSale ? formatPrice(product.price) : '';
+    }
+    if (badgeEl) {
+      badgeEl.hidden = !onSale;
+      badgeEl.textContent = onSale ? '-' + pct + '%' : '';
+    }
   }
 
   /** Affiche une notification éphémère en bas à droite. */
@@ -168,6 +202,94 @@
   /** Dernier produit affiché (pour recalculer le prix au changement de devise). */
   let lastProduct = null;
 
+  /* ---------- Galerie : image principale + vignettes cliquables ---------- */
+
+  /**
+   * Liste des images du produit pour la galerie.
+   * - product.images (tableau) s'il est fourni par l'API ;
+   * - sinon, plusieurs « vues » simulées dérivées de product.image via les
+   *   paramètres d'image d'Unsplash (miroir, noir & blanc, recadrage zoom)
+   *   pour une démo locale fonctionnelle ;
+   * - sinon, la seule image disponible.
+   */
+  function getProductImages(product) {
+    if (Array.isArray(product.images) && product.images.length > 0) {
+      return product.images.slice();
+    }
+    const base = product.image || '';
+    if (!base) return [];
+    if (base.indexOf('images.unsplash.com') !== -1 && base.indexOf('?') !== -1) {
+      return [
+        base,
+        base + '&flip=h',
+        base + '&sat=-100',
+        base + '&w=600&h=900&fit=crop',
+      ];
+    }
+    return [base];
+  }
+
+  /** Construit la galerie : grande image + vignettes (#product-thumbs). */
+  function buildGallery(product) {
+    const gallery = document.getElementById('product-gallery');
+    const thumbs = document.getElementById('product-thumbs');
+    if (!gallery) return;
+
+    const images = getProductImages(product);
+
+    gallery.innerHTML = '';
+    if (thumbs) thumbs.innerHTML = '';
+    if (images.length === 0) return;
+
+    // Grande image principale
+    const mainImg = document.createElement('img');
+    mainImg.src = images[0];
+    mainImg.alt = product.name;
+    mainImg.onerror = function () {
+      mainImg.onerror = null;
+      mainImg.src = '';
+      mainImg.alt = 'Image indisponible';
+    };
+    gallery.appendChild(mainImg);
+
+    // Vignettes cliquables (masquées automatiquement si une seule image :
+    // .gallery-thumbs:empty reste vide → display:none côté CSS)
+    if (!thumbs || images.length < 2) return;
+
+    images.forEach(function (url, index) {
+      const thumb = document.createElement('button');
+      thumb.type = 'button';
+      thumb.className = 'gallery-thumb' + (index === 0 ? ' is-active' : '');
+      thumb.setAttribute('aria-label', 'Vue ' + (index + 1) + ' — ' + product.name);
+      thumb.setAttribute('aria-pressed', index === 0 ? 'true' : 'false');
+
+      const thumbImg = document.createElement('img');
+      thumbImg.src = url;
+      thumbImg.alt = '';
+      thumbImg.loading = 'lazy';
+      thumbImg.onerror = function () {
+        thumbImg.onerror = null;
+        thumbImg.src = '';
+      };
+      thumb.appendChild(thumbImg);
+
+      // Clic : remplace l'image principale et met à jour l'état actif
+      thumb.addEventListener('click', function () {
+        mainImg.src = url;
+        Array.prototype.forEach.call(
+          thumbs.querySelectorAll('.gallery-thumb'),
+          function (el) {
+            const active = el === thumb;
+            el.classList.toggle('is-active', active);
+            el.setAttribute('aria-pressed', active ? 'true' : 'false');
+          }
+        );
+      });
+
+      thumbs.appendChild(thumb);
+    });
+  }
+
   /** Remplit la page avec le produit reçu de l'API. */
   function renderProduct(product) {
     lastProduct = product;
@@ -181,25 +303,12 @@
     if (crumbCategory) crumbCategory.textContent = product.category;
     if (crumbTitle) crumbTitle.textContent = product.name;
 
-    // Galerie : image du produit
-    const gallery = document.getElementById('product-gallery');
-    if (gallery) {
-      gallery.innerHTML = '';
-      const img = document.createElement('img');
-      img.src = product.image || '';
-      img.alt = product.name;
-      img.onerror = function () {
-        img.onerror = null;
-        img.src = '';
-        img.alt = 'Image indisponible';
-      };
-      gallery.appendChild(img);
-    }
+    // Galerie : grande image + vignettes cliquables
+    buildGallery(product);
 
     // Informations de base
     const titleEl = document.getElementById('product-title');
     const badgeEl = document.getElementById('product-badge');
-    const priceEl = document.getElementById('product-price');
     const descEl = document.getElementById('product-description');
     if (titleEl) titleEl.textContent = product.name;
     if (badgeEl) {
@@ -208,7 +317,7 @@
       badgeEl.textContent =
         stock > 0 ? 'En stock (' + stock + ')' : 'Indisponible';
     }
-    if (priceEl) priceEl.textContent = formatPrice(product.price);
+    renderSalePrice(product);
     if (descEl) descEl.textContent = product.description || '';
 
     // Option de quantité d'achat : compteur − / + plafonné par le stock (max 10)
@@ -250,7 +359,11 @@
       } else {
         addBtn.addEventListener('click', function () {
           const quantity = qtyInput ? parseInt(qtyInput.value, 10) || 1 : 1;
-          const result = window.CartStore.addToCart(product, quantity);
+          // Ajoute au panier avec le prix soldé si la solde est active.
+          const cartProduct = Object.assign({}, product, {
+            price: getSalePrice(product),
+          });
+          const result = window.CartStore.addToCart(cartProduct, quantity);
           if (!result.ok) {
             alert(result.message);
             return;
@@ -258,6 +371,33 @@
           refreshCartCount();
           showToast('✅ ' + quantity + ' × « ' + product.name + ' » ajouté au panier');
           openCart();
+        });
+      }
+    }
+
+    // Bouton « Acheter maintenant » : ajoute la quantité choisie au panier
+    // (via cart-store.js, même clé localStorage que cart.js) puis redirige
+    // vers l'accueil où se trouve le tunnel de commande (checkout).
+    const buyNowBtn = document.getElementById('buy-now-btn');
+    if (buyNowBtn) {
+      if (stock === 0) {
+        buyNowBtn.disabled = true;
+      } else {
+        buyNowBtn.addEventListener('click', function () {
+          const quantity = qtyInput ? parseInt(qtyInput.value, 10) || 1 : 1;
+          const cartProduct = Object.assign({}, product, {
+            price: getSalePrice(product),
+          });
+          const result = window.CartStore.addToCart(cartProduct, quantity);
+          if (!result.ok) {
+            alert(result.message);
+            return;
+          }
+          refreshCartCount();
+          showToast('✅ Redirection vers la caisse…');
+          setTimeout(function () {
+            window.location.href = 'index.html';
+          }, 600);
         });
       }
     }
@@ -292,8 +432,7 @@
 
   // Devise changée depuis le menu Paramètres : on recalcule les prix affichés
   document.addEventListener('settings-updated', function () {
-    const priceEl = document.getElementById('product-price');
-    if (lastProduct && priceEl) priceEl.textContent = formatPrice(lastProduct.price);
+    if (lastProduct) renderSalePrice(lastProduct);
     if (cartTotalEl && cartDrawer && cartDrawer.classList.contains('is-open')) {
       renderCartDrawer();
     }

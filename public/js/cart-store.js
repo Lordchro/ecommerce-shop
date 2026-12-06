@@ -2,7 +2,7 @@
    TechShop — public/js/cart-store.js
    Panier partagé (utilisé par product.html).
    Même clé localStorage ('cart') et même format d'article que
-   la page d'accueil (js/app.js) :
+   la page d'accueil (js/cart.js) :
    { id: number, name, price, image, stock, quantity }
    ============================================================ */
 

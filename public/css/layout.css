@@ -1,0 +1,874 @@
+/* ==========================================================================
+   TechShop — layout.css
+   Barre de navigation (header fixe, recherche centrée, actions à droite),
+   pied de page, modales et tiroirs (panier, paramètres, checkout),
+   toasts et composants de surface. Charger APRÈS base.css.
+   ========================================================================== */
+
+/* ============================ HEADER FIXE (deux étages) ============================ */
+.site-header {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 100;
+  /* Hauteur libre : étage 1 (recherche) + étage 2 (catégories) sur index.html */
+  background: #fff;                              /* Fond blanc */
+  box-shadow: 0 1px 10px rgba(15, 23, 42, .08);  /* Ombre légère */
+  border-bottom: 1px solid var(--color-border);
+}
+/* Grille 3 zones : logo (gauche) · recherche (centrée) · actions (droite).
+   Sert aussi de header un étage aux autres pages (product, support, admin). */
+.header-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  min-height: var(--header-height);
+  display: grid;
+  grid-template-columns: 1fr minmax(200px, 480px) 1fr;
+  align-items: center;
+  gap: 20px;
+  padding: 0 20px;
+}
+/* Étage 1 du header deux étages : alignement horizontal propre */
+.header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  height: var(--header-height);
+}
+
+/* Logo : marque + nom */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1.2rem;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+.logo-mark {
+  width: 38px; height: 38px;
+  display: grid; place-items: center;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+  color: #fff;
+}
+.logo-text {
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Barre de recherche (zone centrale de la grille) */
+.search-bar {
+  justify-self: center;
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  align-items: center;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  padding: 2px 4px 2px 16px;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+/* Étage 1 : grande recherche en pilule, bordure fine, bouton loupe rond sombre */
+.header-top .search-bar {
+  flex: 1;
+  max-width: 640px;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+  padding: 3px 4px 3px 18px;
+}
+.search-bar:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+  background: #fff;
+}
+.search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: .95rem;
+  padding: 8px 6px;
+}
+.search-button {
+  width: 34px; height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #fff;
+  display: grid; place-items: center;
+}
+.header-top .search-button { background: var(--color-primary-dark); }
+.search-button:hover { background: var(--color-primary-dark); }
+
+/* Actions : paramètres + compte (slot auth.js) + panier, alignées à droite.
+   Ordre visuel garanti par `order` car auth.js injecte son slot en tête du DOM. */
+.header-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.header-actions .settings-button { order: 1; }
+.header-actions .auth-nav-slot   { order: 2; }
+.header-actions .cart-button     { order: 3; }
+.admin-link {
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.admin-link:hover { color: var(--color-primary); }
+
+/* Bouton panier + badge compteur */
+.cart-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: var(--radius-pill);
+  padding: 8px 16px;
+  font-weight: 600;
+  transition: border-color var(--transition);
+}
+.cart-button:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
+.cart-count {
+  min-width: 22px; height: 22px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 700;
+  padding: 0 5px;
+}
+/* Animation discrète lors du changement de compteur (classe ajoutée par JS) */
+.cart-count.bump { animation: bump .35s ease; }
+@keyframes bump { 40% { transform: scale(1.35); } }
+
+/* Bouton paramètres du header (pilule icône + libellé court) */
+.settings-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  padding: 8px 16px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.settings-button:hover {
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
+}
+.header-action-label {
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+/* ==================== HEADER — BARRE DE CATÉGORIES (étage 2) ==================== */
+/* Barre horizontale fluide sous la recherche, défilement horizontal si besoin */
+.header-categories {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px 10px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none; /* masque la barre de défilement (Firefox) */
+}
+.header-categories::-webkit-scrollbar { display: none; }
+
+/* Bouton « ☰ Toutes les catégories » : pilule légèrement mise en avant */
+.category-all-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #f1f5f9;
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+  padding: 8px 16px;
+  font-size: .9rem;
+  font-weight: 700;
+  transition: border-color var(--transition), color var(--transition), box-shadow var(--transition);
+}
+.category-all-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Liste horizontale des catégories : liens sobres avec effet hover */
+.category-list {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.category-link {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-pill);
+  padding: 8px 12px;
+  font-size: .9rem;
+  font-weight: 500;
+  color: var(--color-muted);
+  transition: color var(--transition), background var(--transition);
+}
+.category-link:hover {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+/* État actif (classe posée par catalog.js — étape 3) */
+.category-link.is-active,
+.category-all-btn.is-active {
+  color: var(--color-primary);
+  background: var(--color-primary-soft);
+  font-weight: 700;
+}
+
+/* Sélecteur « Trier par » : aligné tout à droite du 2e étage.
+   margin-left: auto le pousse à droite ; position: sticky + right: 0 le
+   maintient visible et cliquable lorsque les catégories défilent
+   horizontalement sur petit écran (le fond de surface évite que le
+   contenu qui passe dessous transperce le select). */
+.header-sort {
+  flex: 0 0 auto;
+  margin-left: auto;
+  position: sticky;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  background: var(--color-surface);
+}
+.header-sort label {
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.header-sort select {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 8px 12px;
+  font-size: .88rem;
+  cursor: pointer;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.header-sort select:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+  outline: none;
+}
+
+/* ============================ Footer ============================ */
+.site-footer {
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  padding: 24px 20px;
+}
+.footer-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: .88rem;
+  color: var(--color-muted);
+}
+
+/* ============================ Tiroir panier (drawer) ============================ */
+/* Voile sombre derrière le tiroir */
+.cart-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, .5);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--transition), visibility 0s linear .3s;
+  z-index: 90;
+}
+.cart-overlay.is-visible { opacity: 1; visibility: visible; transition-delay: 0s; }
+/* Tiroir : glisse depuis la droite, masqué par défaut */
+.cart-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100dvh;
+  width: min(400px, 100vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+  box-shadow: -12px 0 40px rgba(15, 23, 42, .18);
+  transform: translateX(100%);
+  transition: transform .3s ease;
+  z-index: 100;
+}
+.cart-drawer.is-open { transform: translateX(0); }
+/* Liste des articles du tiroir (puces <li> supprimées ; le JS remplit ce <ul>) */
+.cart-items { list-style: none; }
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+.drawer-header h3 { font-size: 1.1rem; }
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Ligne d'article du panier (générée par JS) */
+.cart-item {
+  display: grid;
+  grid-template-columns: 52px 1fr auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+.cart-item-thumb {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  font-size: 1.7rem;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+}
+.cart-item-name { font-size: .88rem; font-weight: 600; }
+.cart-item-price { font-size: .8rem; color: var(--color-muted); margin-top: 2px; }
+.cart-item-qty { display: flex; align-items: center; gap: 6px; }
+.qty-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background: #fff;
+  font-size: 1rem;
+  line-height: 1;
+  transition: border-color var(--transition), color var(--transition);
+}
+.qty-btn:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.cart-item-remove {
+  border: none;
+  background: none;
+  color: var(--color-muted);
+  font-size: 1.05rem;
+  padding: 4px;
+}
+.cart-item-remove:hover { color: var(--color-danger); }
+/* Pied du tiroir : total + bouton de commande */
+.drawer-footer {
+  border-top: 1px solid var(--color-border);
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--color-bg);
+}
+.cart-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 700;
+}
+.cart-total strong { font-size: 1.3rem; }
+
+/* Boutons « fermer » (✕) des tiroirs et de la modale */
+.cart-close,
+.modal-close {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 1rem;
+  line-height: 1;
+  transition: border-color var(--transition), color var(--transition), background var(--transition);
+}
+.cart-close:hover,
+.modal-close:hover {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+/* ============================ Modale de commande (checkout) ============================ */
+.checkout-modal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, .55);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--transition), visibility 0s linear .25s;
+  z-index: 110;
+}
+.checkout-modal.is-open { opacity: 1; visibility: visible; transition-delay: 0s; }
+.modal-box {
+  width: min(460px, 100%);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  transform: translateY(12px) scale(.98);
+  transition: transform .25s ease;
+  overflow: hidden;
+}
+.checkout-modal.is-open .modal-box { transform: none; }
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--color-border);
+}
+.modal-header h3 { font-size: 1.15rem; }
+.modal-body { padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+.form-field { display: flex; flex-direction: column; gap: 6px; }
+.form-field label { font-size: .82rem; font-weight: 600; }
+.form-field input,
+.form-field textarea {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: .92rem;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.form-field input:focus,
+.form-field textarea:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+.modal-summary {
+  padding: 0 22px 8px;
+  font-size: .88rem;
+  color: var(--color-muted);
+  display: flex;
+  justify-content: space-between;
+}
+.modal-footer {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 14px 22px 20px;
+}
+
+/* Message de confirmation après commande (checkout) */
+.checkout-success {
+  margin: 0 22px 18px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  font-size: .88rem;
+  font-weight: 600;
+}
+
+/* ============================ Toast de confirmation ============================ */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translate(-50%, 120%);
+  background: #0f172a;
+  color: #fff;
+  padding: 12px 22px;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-lg);
+  transition: transform .3s ease;
+  z-index: 120;
+}
+.toast.is-visible { transform: translate(-50%, 0); }
+
+/* ============================ TIROIR PARAMÈTRES ============================ */
+.settings-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, .5);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--transition), visibility 0s linear .3s;
+  z-index: 120;
+}
+.settings-overlay.is-visible { opacity: 1; visibility: visible; transition-delay: 0s; }
+
+.settings-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100dvh;
+  width: min(430px, 100vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+  box-shadow: -12px 0 40px rgba(15, 23, 42, .18);
+  transform: translateX(100%);
+  transition: transform .3s ease;
+  z-index: 130;
+}
+.settings-drawer.is-open { transform: translateX(0); }
+
+.settings-section {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--color-bg);
+}
+.settings-section h4 { font-size: .95rem; }
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.settings-label { font-size: .88rem; font-weight: 600; }
+
+.settings-row select,
+.settings-field input,
+.settings-field textarea,
+.add-card-form input {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 8px 10px;
+  font-size: .88rem;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.settings-row select:focus,
+.settings-field input:focus,
+.settings-field textarea:focus,
+.add-card-form input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.settings-field { display: flex; flex-direction: column; gap: 5px; }
+.settings-field label { font-size: .8rem; font-weight: 600; }
+
+.settings-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.settings-actions .btn { font-size: .85rem; padding: 8px 14px; }
+
+.settings-links { display: flex; flex-direction: column; gap: 6px; }
+.settings-links a {
+  font-size: .88rem;
+  color: var(--color-primary);
+  font-weight: 600;
+}
+.settings-links a:hover { text-decoration: underline; }
+
+/* Interrupteurs à glissière (Mode sombre, Notifications) */
+.switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+.switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.switch-slider {
+  position: absolute;
+  inset: 0;
+  background: var(--color-border);
+  border-radius: var(--radius-pill);
+  transition: background var(--transition);
+  pointer-events: none;
+}
+.switch-slider::before {
+  content: "";
+  position: absolute;
+  width: 18px; height: 18px;
+  left: 3px; top: 3px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition);
+}
+.switch input:checked + .switch-slider { background: var(--color-primary); }
+.switch input:checked + .switch-slider::before { transform: translateX(20px); }
+.switch input:focus-visible + .switch-slider { box-shadow: 0 0 0 3px var(--color-primary-soft); }
+
+/* Moyens de paiement par défaut (boutons radio stylisés) */
+.pay-methods { display: flex; gap: 8px; flex-wrap: wrap; }
+.pay-option { flex: 1; min-width: 92px; position: relative; }
+.pay-option input { position: absolute; opacity: 0; pointer-events: none; }
+.pay-option span {
+  display: block;
+  text-align: center;
+  padding: 8px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: .85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition), color var(--transition);
+}
+.pay-option:hover span { border-color: var(--color-primary); }
+.pay-option input:checked + span {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.pay-option input:focus-visible + span { box-shadow: 0 0 0 3px var(--color-primary-soft); }
+
+/* Cartes enregistrées (simulées) */
+.pay-cards { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.pay-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: .85rem;
+}
+.pay-card-brand { font-weight: 700; white-space: nowrap; }
+.pay-card-number { color: var(--color-muted); flex: 1; }
+.pay-card-holder { color: var(--color-muted); font-size: .78rem; }
+.pay-cards-empty { list-style: none; font-size: .85rem; color: var(--color-muted); }
+
+/* Formulaire d'ajout de carte */
+.add-card-form { display: flex; flex-direction: column; gap: 8px; }
+
+/* Historique des commandes */
+.orders-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.order-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: .85rem;
+}
+
+/* Toast de confirmation du menu Paramètres */
+.settings-toast {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%) translateY(10px);
+  background: #101828;
+  color: #fff;
+  padding: .7rem 1.15rem;
+  border-radius: var(--radius-pill);
+  font-size: .88rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  transition: opacity .3s ease, transform .3s ease;
+  z-index: 200;
+}
+.settings-toast.is-visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ============================ AUTH CLIENT (auth.js) ============================ */
+/* Bouton « Se connecter » + état connecté dans la barre de navigation,
+   et modale de connexion (e-mail / code rapide / Google / Apple). */
+.auth-nav-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.auth-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: var(--radius-pill);
+  padding: 8px 16px;
+  font-weight: 600;
+  font-size: .9rem;
+  white-space: nowrap;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.auth-button:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
+/* Utilisateur connecté : avatar + nom + déconnexion */
+.auth-user { display: flex; align-items: center; gap: 8px; }
+.auth-avatar {
+  width: 32px; height: 32px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-accent));
+  color: #fff;
+  font-size: .85rem;
+  font-weight: 700;
+}
+.auth-user-name {
+  font-size: .88rem;
+  font-weight: 600;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.auth-logout {
+  border: none;
+  background: none;
+  color: var(--color-muted);
+  font-size: .82rem;
+  font-weight: 600;
+  text-decoration: underline;
+}
+.auth-logout:hover { color: var(--color-danger); }
+
+/* Modale de connexion (même voile/boîte que la modale de commande) */
+.auth-modal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, .55);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--transition), visibility 0s linear .25s;
+  z-index: 140;
+}
+.auth-modal.is-open { opacity: 1; visibility: visible; transition-delay: 0s; }
+.auth-modal-box {
+  width: min(420px, 100%);
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  transform: translateY(12px) scale(.98);
+  transition: transform .25s ease;
+  overflow: hidden;
+}
+.auth-modal.is-open .auth-modal-box { transform: none; }
+
+/* Boutons fournisseurs officiels (Google blanc / Apple noir) */
+.oauth-buttons { display: flex; flex-direction: column; gap: 10px; }
+.btn-oauth {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: var(--radius-sm);
+  font-size: .92rem;
+  font-weight: 600;
+  transition: box-shadow var(--transition), background var(--transition);
+}
+.btn-google {
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid #747775;
+  font-family: 'Roboto', system-ui, sans-serif;
+}
+.btn-google:hover { box-shadow: 0 1px 3px 1px rgba(25, 71, 167, .25), 0 1px 2px rgba(60, 64, 67, .3); }
+.btn-apple {
+  background: #000;
+  color: #fff;
+  border: 1px solid #000;
+  font-family: -apple-system, 'SF Pro Display', system-ui, sans-serif;
+}
+.btn-apple:hover { background: #222; }
+
+/* Séparateur « ou par e-mail » */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 14px;
+  color: var(--color-muted);
+  font-size: .82rem;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
+.auth-submit { width: 100%; margin-top: 4px; }
+.auth-code-btn { width: 100%; margin-top: 8px; font-size: .85rem; }
+
+/* Panneau de simulation OAuth + zone de statut */
+.auth-oauth-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+.auth-demo-note { font-size: .82rem; color: var(--color-muted); margin: 0; }
+.auth-status {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: .85rem;
+  font-weight: 600;
+}
+.auth-status.is-error {
+  background: rgba(220, 38, 38, .08);
+  color: var(--color-danger);
+}
+
+/* ============================ Responsive (header) ============================ */
+@media (max-width: 720px) {
+  /* Header : grille resserrée, libellés masqués pour laisser la recherche centrée */
+  .header-inner { grid-template-columns: auto 1fr auto; gap: 10px; padding: 0 12px; }
+  .header-top { gap: 10px; }
+  .logo-text { display: none; }
+  .cart-label, .admin-link, .header-action-label { display: none; }
+  .auth-user-name { display: none; }
+  .header-actions { gap: 10px; }
+  /* Étage 2 : barre catégories resserrée */
+  .header-categories { gap: 12px; padding: 0 12px 8px; }
+}
+
+/* ============================ MODE SOMBRE (overrides layout) ============================ */
+/* Placés en fin de fichier pour conserver la cascade d'origine. */
+[data-theme="dark"] .site-header { background: rgba(15, 23, 42, .85); }
+[data-theme="dark"] .search-bar { background: #0b1220; }
+[data-theme="dark"] .search-bar:focus-within { background: #0b1220; }
+[data-theme="dark"] .cart-item { background: #243044; }
+[data-theme="dark"] .qty-btn { background: #243044; }
+[data-theme="dark"] .toast { background: #e2e8f0; color: #0f172a; }
+[data-theme="dark"] .settings-toast { background: #e2e8f0; color: #0f172a; }
+[data-theme="dark"] .category-all-btn { background: #243044; }

@@ -1,0 +1,897 @@
+/* ==========================================================================
+   TechShop — shop.css
+   Bannière d'accueil (hero), filtres par catégories, grille et cartes
+   produits, mise en page de product.html. Charger APRÈS base.css et layout.css.
+   ========================================================================== */
+
+/* ============================ Utilitaires ============================ */
+/* Classe utilitaire de masquage (complément de l'attribut [hidden],
+   dont la règle display:none !important vit dans base.css). */
+.hidden { display: none !important; }
+
+/* ============================ HERO ============================ */
+.hero {
+  margin-top: var(--header-height);
+  padding: calc(var(--header-height) + 24px) 20px 104px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: #fff;
+  overflow: hidden;
+  /* Fond : halos bleus + dégradé sombre */
+  background:
+    radial-gradient(600px 320px at 15% 0%, rgba(37, 99, 235, .45), transparent 60%),
+    radial-gradient(700px 380px at 85% 100%, rgba(59, 130, 246, .35), transparent 60%),
+    linear-gradient(160deg, #0f172a 0%, #1e3a8a 100%);
+}
+.hero h1 {
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  font-weight: 800;
+  letter-spacing: -.03em;
+  line-height: 1.1;
+}
+.hero h1 em {
+  font-style: normal;
+  background: linear-gradient(90deg, #60a5fa, #93c5fd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero p {
+  margin: 18px auto 32px;
+  max-width: 560px;
+  color: rgba(255, 255, 255, .75);
+}
+
+/* ============================ Section catalogue ============================ */
+.catalogue {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: calc(var(--header-height) + 48px) 20px 72px;
+}
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.section-head h2 { font-size: 1.6rem; letter-spacing: -.02em; }
+.section-head p { color: var(--color-muted); font-size: .95rem; }
+
+/* Barre de filtres : pilules catégories + tri + compteur sur une ligne aérée */
+.filters-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+  padding: 14px 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+/* Pilules de catégorie (chips générées par catalog.js) */
+.chip {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  border-radius: var(--radius-pill);   /* pilule moderne */
+  padding: 9px 20px;
+  font-size: .88rem;
+  font-weight: 600;
+  transition: background var(--transition), color var(--transition),
+              border-color var(--transition), box-shadow var(--transition);
+}
+.chip:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
+}
+/* État actif piloté par le JS via la classe .is-active */
+.chip.is-active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+/* Bouton « ← Retour à l'accueil » (vue catalogue filtré → vue Bento),
+   injecté en tête de .filters-bar par catalog.js (ensureBackButton) */
+.catalog-back-btn {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+.catalog-back-btn:hover {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+.sort-wrap { display: flex; align-items: center; gap: 10px; }
+.sort-wrap label { font-size: .85rem; font-weight: 600; color: var(--color-muted); }
+.sort-wrap select {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);   /* 8px pour les inputs */
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 8px 12px;
+  font-size: .88rem;
+  font-weight: 600;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.sort-wrap select:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+/* Compteur « X produits » (dans .filters-bar) */
+.product-count {
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  padding: 8px 16px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+/* Grille produits : CSS Grid adaptative (conteneur vide, rempli par JS) */
+.products-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 20px;
+}
+/* État vide affiché tant que les produits ne sont pas chargés */
+.empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--color-muted);
+  padding: 64px 16px;
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+/* ============================ Carte produit (générée par JS) ============================ */
+.product-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);   /* 12px pour les cartes */
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+.product-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+/* Image produit (figure.product-image générée par catalog.js) */
+.product-image {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: linear-gradient(135deg, #f1f5f9, #e2e8f0);
+  border-bottom: 1px solid var(--color-border);
+}
+.product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Repli emoji quand l'image est indisponible (classe .has-fallback posée par catalog.js) */
+.product-image.has-fallback img { visibility: hidden; }
+.product-image.has-fallback::after {
+  content: "📦";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 3rem;
+}
+.product-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+}
+
+/* Badges (carte produit + page détail) */
+.badge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: .72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.badge--new { background: var(--color-success-soft); color: var(--color-success); }
+
+.product-name { font-size: .98rem; font-weight: 600; line-height: 1.35; }
+
+/* Ligne prix (gauche) + badge de stock (droite), bien espacée */
+.product-price-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.product-price { font-size: 1.05rem; font-weight: 800; white-space: nowrap; }
+
+/* Soldes : badge « -X% » + ancien prix barré (cartes produits + page détail) */
+.sale-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-danger);
+  color: #fff;
+  font-size: .72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.price-old {
+  color: var(--color-muted);
+  font-size: .9rem;
+  font-weight: 600;
+  text-decoration: line-through;
+  white-space: nowrap;
+}
+/* Ligne prix de product.html : prix + ancien prix barré + badge solde */
+.price-row-detail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.price-row-detail .price { margin: 0; }
+
+/* Badge de stock (variante couleur selon disponibilité) */
+.stock {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: .72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stock--ok  { background: var(--color-success-soft); color: #15803d; }
+.stock--low { background: var(--color-warning-soft); color: var(--color-warning); }
+.stock--out { background: var(--color-danger-soft); color: var(--color-danger); }
+
+/* Bouton « Ajouter au panier » (bouton plein bleu) */
+.add-btn {
+  width: 100%;
+  margin-top: 6px;
+  border: none;
+  border-radius: var(--radius-sm);   /* 8px */
+  background: var(--color-primary);
+  color: #fff;
+  padding: 10px 14px;
+  font-size: .9rem;
+  font-weight: 600;
+  transition: background var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+.add-btn:hover:not(:disabled) {
+  background: var(--color-primary-dark);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+.add-btn:disabled {
+  background: var(--color-border);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+/* ============================ PAGE DÉTAIL PRODUIT ============================ */
+
+/* Bandeau fil d'Ariane */
+.breadcrumb {
+  max-width: 1100px;
+  margin: 24px auto 0;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .85rem;
+  color: var(--color-muted);
+}
+.breadcrumb a:hover { color: var(--color-primary); }
+
+/* Conteneur centré : 3 colonnes (galerie | détails/variantes | bloc d'achat) */
+.product-detail-container {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.1fr) minmax(270px, 320px);
+  gap: 32px;
+  align-items: start;               /* colonnes alignées en haut */
+  max-width: 1240px;
+  margin: 32px auto 64px;
+  padding: 0 20px;
+}
+
+/* ---------- Colonne 1 : galerie (vignettes + grande image) ---------- */
+.pd-gallery {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+/* Colonne verticale de petites vignettes (remplies par JS — étape 2) */
+.gallery-thumbs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 0 0 72px;
+}
+/* Masquée tant qu'aucune vignette n'a été injectée */
+.gallery-thumbs:empty { display: none; }
+.gallery-thumb {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.gallery-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.gallery-thumb:hover { border-color: var(--color-primary); }
+.gallery-thumb.is-active {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+/* Grande image principale sur fond propre */
+.product-gallery {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, var(--color-primary-soft), #fff);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  min-height: 420px;
+}
+.product-gallery img {
+  width: 100%;
+  max-width: 420px;               /* ne dépasse jamais 420px */
+  max-height: 380px;
+  object-fit: contain;
+  border-radius: var(--radius-md);
+  filter: drop-shadow(0 12px 24px rgba(16, 24, 40, .14));
+}
+
+/* Colonne d'informations */
+.product-info {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.product-info h1,
+.product-info h2 { font-size: 1.9rem; line-height: 1.2; font-weight: 800; }
+
+#product-price {
+  font-weight: 800;
+  font-size: 2.2rem;              /* prix actuel en gros */
+  color: var(--color-danger);     /* rouge/accent */
+}
+
+.product-description { color: var(--color-muted); }
+
+/* (.stock-status supprimé : product.html / product.js utilisent
+   désormais .badge--category / .badge--out pour le stock.) */
+
+.badge--category {
+  display: inline-block;
+  align-self: flex-start;
+  padding: .35rem .8rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary-dark);
+  font-size: .82rem;
+  font-weight: 600;
+}
+.badge--out {
+  background-color: var(--color-danger-soft);   /* s'adapte au mode sombre */
+  color: var(--color-danger);
+}
+
+/* ---------- Colonne centrale : note/avis, variantes, caractéristiques ---------- */
+/* Ligne de note et avis */
+.rating-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .9rem;
+}
+.rating-stars { color: #f59e0b; letter-spacing: 2px; font-size: 1.05rem; }
+.rating-star-half { opacity: .4; }   /* 5e étoile à moitié (note 4,5/5) */
+.rating-value { font-weight: 700; }
+.rating-count { color: var(--color-muted); }
+
+/* Sélecteur de variantes : boutons pilules */
+.variant-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.variant-label { font-size: .88rem; font-weight: 600; }
+.variant-pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.variant-pill {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: var(--radius-pill);
+  padding: 8px 18px;
+  font-size: .88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition),
+              border-color var(--transition), box-shadow var(--transition);
+}
+.variant-pill:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.variant-pill.is-active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Liste à puces des caractéristiques clés */
+.feature-list {
+  margin: 4px 0 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: .92rem;
+}
+.feature-list li::marker { color: var(--color-primary); }
+
+/* ---------- Colonne droite : bloc d'achat « sticky » ---------- */
+.buy-box {
+  position: sticky;
+  top: calc(var(--header-height) + 16px);   /* reste visible sous le header */
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Infos livraison / retour gratuit */
+.buy-shipping {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed var(--color-border);
+}
+.buy-shipping-line { margin: 0; font-size: .88rem; color: var(--color-muted); }
+.buy-shipping-line strong { color: var(--color-text); }
+
+/* Compteur de quantité centré dans le bloc d'achat */
+.buy-box .qty-stepper { align-self: center; }
+
+/* Boutons d'action empilés (pleine largeur) */
+.buy-actions { display: flex; flex-direction: column; gap: 10px; }
+.btn-buy,
+.btn-buy-now {
+  width: 100%;
+  padding: .85rem 1rem;
+  font-size: .98rem;
+  font-weight: 700;
+  border: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+.btn-buy { background-color: var(--color-primary); color: #fff; }
+.btn-buy:hover:not(:disabled) {
+  background-color: var(--color-primary-dark);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+.btn-buy-now { background-color: var(--color-danger); color: #fff; }
+.btn-buy-now:hover:not(:disabled) {
+  background-color: #b91c1c;
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+.btn-buy:disabled,
+.btn-buy-now:disabled {
+  background-color: var(--color-border);
+  color: var(--color-muted);
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Badges de réassurance (paiement sécurisé, retour) */
+.reassurance {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--color-border);
+}
+.reassurance-item {
+  font-size: .82rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+/* Compteur de quantité − / valeur / + */
+.qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+/* Note : ce bloc .qty-btn suit celui de layout.css (tiroir panier)
+   afin de conserver exactement la cascade d'origine. */
+.qty-btn {
+  width: 44px;
+  height: 48px;
+  border: none;
+  background: transparent;
+  font-size: 1.3rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  transition: background var(--transition);
+}
+.qty-btn:hover:not(:disabled) { background: var(--color-primary-soft); }
+.qty-btn:disabled { color: var(--color-border); cursor: not-allowed; }
+.qty-input {
+  width: 52px;
+  height: 48px;
+  border: none;
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--color-text);
+  outline: none;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.qty-input::-webkit-outer-spin-button,
+.qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.qty-input:focus { background: var(--color-primary-soft); }
+
+/* Les styles du bouton « Ajouter au panier » sont désormais portés
+   par .btn-buy / .btn-buy-now dans le bloc d'achat (.buy-box, ci-dessus). */
+
+/* ============================ Responsive (page détail produit) ============================ */
+/* 3 colonnes → 2 : le bloc d'achat passe pleine largeur sous les deux autres */
+@media (max-width: 1024px) {
+  .product-detail-container {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+  .buy-box {
+    grid-column: 1 / -1;
+    position: static;              /* plus sticky quand empilé */
+  }
+}
+@media (max-width: 768px) {
+  /* Tout empilé sur mobile : galerie, infos, puis bloc d'achat */
+  .product-detail-container {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    margin: 24px auto 48px;
+  }
+  .pd-gallery { flex-direction: column-reverse; }
+  .gallery-thumbs {
+    flex-direction: row;
+    flex: 0 0 auto;
+    align-self: center;
+  }
+  .gallery-thumb { width: 56px; height: 56px; }
+  .product-gallery { min-height: 260px; padding: 20px; }
+  .product-gallery img { max-height: 240px; }
+  .product-info h1 { font-size: 1.5rem; }
+  #product-price { font-size: 1.8rem; }
+  .buy-box { position: static; }
+}
+
+/* ============================ Responsive (catalogue) ============================ */
+@media (max-width: 720px) {
+  .hero { padding: 64px 16px 72px; }
+  .products-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+}
+
+/* ============================ MODE SOMBRE (overrides shop) ============================ */
+/* Placés en fin de fichier pour conserver la cascade d'origine
+   (même convention que layout.css). */
+[data-theme="dark"] .product-image {
+  background: linear-gradient(135deg, #243044, #1e293b);
+}
+[data-theme="dark"] .product-gallery {
+  background: linear-gradient(145deg, #1e293b, #0f172a);
+}
+[data-theme="dark"] .badge { background: var(--color-primary-soft); color: #93c5fd; }
+[data-theme="dark"] .badge--new { background: var(--color-success-soft); color: #6ee7a0; }
+[data-theme="dark"] .badge--category { background: var(--color-primary-soft); color: #93c5fd; }
+[data-theme="dark"] .badge--out { background: var(--color-danger-soft); color: #fda29b; }
+[data-theme="dark"] .stock--ok  { background: var(--color-success-soft); color: #6ee7a0; }
+[data-theme="dark"] .stock--low { background: var(--color-warning-soft); color: #fcd34d; }
+[data-theme="dark"] .stock--out { background: var(--color-danger-soft); color: #fda29b; }
+[data-theme="dark"] .add-btn:disabled { background: #334155; color: #64748b; }
+[data-theme="dark"] #add-to-cart-btn:disabled { background: #334155; color: #64748b; }
+
+/* ============================ BENTO / CARTES COLLECTIONS ============================ */
+/* Style "Bento" de la page d'accueil : fond gris clair, bandeau de promos
+   horizontal (deals-strip) et grandes cartes blanches avec sous-grille 2x2. */
+
+/* Fond de page gris très léger (esprit Amazon) */
+body { background-color: #f1f5f9; }
+
+/* Décalage sous le header fixe ; le hero (ancienne bannière) a été remplacé
+   par la section Bento, le catalogue classique suit immédiatement. */
+.home-bento { margin-top: var(--header-height); }
+.home-bento ~ .catalogue { padding-top: 8px; }
+/* Quand la section Bento est masquée (vue catalogue filtré, catalog.js),
+   elle ne compense plus le header fixe : le catalogue reprend son décalage
+   complet pour éviter que la barre de filtres passe sous le header. */
+.home-bento[hidden] ~ .catalogue { padding-top: calc(var(--header-height) + 24px); }
+
+/* ---------- Bandeau horizontal de promos (deals-strip) ---------- */
+.deals-strip {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 20px 8px;
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;               /* défilement horizontal si trop de promos */
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
+.deals-strip::-webkit-scrollbar { height: 6px; }
+.deals-strip::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: var(--radius-pill);
+}
+
+/* Petite carte promo compacte (image + titre tronqué + prix) */
+.deal-card {
+  flex: 0 0 150px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);   /* 12px */
+  padding: 10px;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+.deal-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+
+.deal-card .deal-image {
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-sm);   /* 8px */
+  overflow: hidden;
+  background: linear-gradient(135deg, #eef2f6, #f8fafc);
+}
+.deal-card .deal-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 6px;
+}
+/* Repli emoji quand l'image est indisponible (même convention que .product-image) */
+.deal-card .deal-image.has-fallback img { visibility: hidden; }
+.deal-card .deal-image.has-fallback::after {
+  content: "🏷️";
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 2rem;
+}
+
+/* Titre court tronqué sur une seule ligne (…) */
+.deal-card .deal-title {
+  font-size: .82rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Prix actuel en gras + ancien prix barré */
+.deal-card .deal-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.deal-card .deal-price {
+  font-size: .95rem;
+  font-weight: 800;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+.deal-card .deal-old-price {
+  font-size: .78rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  text-decoration: line-through;
+  white-space: nowrap;
+}
+
+/* ---------- Grille principale Bento (cartes collections) ---------- */
+.bento-grid {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px 20px 64px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 20px;
+}
+
+/* Grande carte blanche : titre en gras + flèche ">" à droite */
+.bento-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+.bento-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+
+.bento-card .bento-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.bento-card .bento-card-head h2 {
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+/* Flèche ">" cliquable à droite du titre (mène au catalogue filtré) */
+.bento-card .bento-card-arrow {
+  border: none;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition);
+}
+.bento-card .bento-card-arrow:hover { background: var(--color-primary-soft); }
+
+/* ---------- Sous-grille 2x2 de vignettes dans chaque carte ---------- */
+.bento-subgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* Vignette : image centrée sur fond pastel + label court en dessous */
+.bento-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: center;
+  cursor: pointer;
+}
+.bento-tile .bento-tile-media {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #eef2f6;              /* pastel par défaut */
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+.bento-tile:hover .bento-tile-media {
+  transform: scale(1.03);
+  box-shadow: var(--shadow-sm);
+}
+.bento-tile .bento-tile-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 10px;
+}
+/* Repli emoji quand l'image est indisponible (même convention que .product-image) */
+.bento-tile .bento-tile-media.has-fallback img { visibility: hidden; }
+.bento-tile .bento-tile-media.has-fallback::after {
+  content: "🛍️";
+  font-size: 2.2rem;
+}
+
+.bento-tile .bento-tile-label {
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Fonds pastel doux par carte ; accents plus soutenus pour les cartes promos */
+.bento-tile--sky      .bento-tile-media { background: #eef2f6; }
+.bento-tile--mint     .bento-tile-media { background: #f0fdf4; }
+.bento-tile--peach    .bento-tile-media { background: #fff7ed; }
+.bento-tile--lavender .bento-tile-media { background: #f5f3ff; }
+.bento-tile--rose     .bento-tile-media { background: #fdf2f8; }
+.bento-tile--slate    .bento-tile-media { background: #f8fafc; }
+/* Cartes promos : accents légèrement plus marqués */
+.bento-tile--promo      .bento-tile-media { background: #fef2f2; }
+.bento-tile--promo-alt  .bento-tile-media { background: #fefce8; }
+
+/* ---------- Responsive Bento ---------- */
+@media (max-width: 720px) {
+  .deals-strip { padding: 16px 12px 4px; gap: 10px; }
+  .deal-card { flex-basis: 130px; }
+  .bento-grid { padding: 12px 12px 48px; gap: 14px; }
+  .bento-subgrid { gap: 8px; }
+}
+
+/* ---------- Mode sombre (Bento) ---------- */
+/* Placés en fin de fichier pour conserver la cascade (convention du fichier). */
+[data-theme="dark"] body { background-color: #0b1220; }
+[data-theme="dark"] .deal-card,
+[data-theme="dark"] .bento-card {
+  background: #1e293b;
+  border-color: #334155;
+}
+[data-theme="dark"] .deal-card .deal-image,
+[data-theme="dark"] .bento-tile .bento-tile-media { background: #243044; }
+[data-theme="dark"] .bento-tile--mint     .bento-tile-media { background: #14291d; }
+[data-theme="dark"] .bento-tile--peach    .bento-tile-media { background: #2d2318; }
+[data-theme="dark"] .bento-tile--lavender .bento-tile-media { background: #241f36; }
+[data-theme="dark"] .bento-tile--rose     .bento-tile-media { background: #2d1b26; }
+[data-theme="dark"] .bento-tile--promo      .bento-tile-media { background: #2d1a1a; }
+[data-theme="dark"] .bento-tile--promo-alt  .bento-tile-media { background: #2b2717; }
+[data-theme="dark"] .bento-card .bento-card-arrow:hover { background: var(--color-primary-soft); }
+[data-theme="dark"] .bento-tile .bento-tile-label { color: #e2e8f0; }
+
+/* ---------- Mode sombre (page détail produit 3 colonnes) ---------- */
+/* Placés en fin de fichier pour conserver la cascade (convention du fichier). */
+[data-theme="dark"] .gallery-thumb { background: #1e293b; border-color: #334155; }
+[data-theme="dark"] .gallery-thumb:hover,
+[data-theme="dark"] .gallery-thumb.is-active { border-color: var(--color-primary); }
+[data-theme="dark"] .buy-box { background: #1e293b; border-color: #334155; }
+[data-theme="dark"] .variant-pill { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+[data-theme="dark"] .variant-pill:hover { border-color: var(--color-primary); color: #93c5fd; }
+[data-theme="dark"] .btn-buy:disabled,
+[data-theme="dark"] .btn-buy-now:disabled { background: #334155; color: #64748b; }

@@ -4,7 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Administration - TechShop</title>
-    <link rel="stylesheet" href="css/style.css">
+    <!-- Styles fractionnés : base → layout → shop (.catalogue réutilisé) → admin -->
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/shop.css">
+    <link rel="stylesheet" href="css/admin.css">
     <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
     <script>
       (function () {
@@ -30,9 +34,10 @@
                 <button type="submit" class="search-button" aria-label="Lancer la recherche">🔍</button>
             </form>
 
-            <!-- Actions : retour au site + paramètres (tout à droite) -->
+            <!-- Actions : retour au site + déconnexion + paramètres (tout à droite) -->
             <nav class="header-actions">
                 <a href="index.html" class="admin-link">Retour au site</a>
+                <button type="button" class="btn btn-ghost btn-sm admin-logout" id="admin-logout-button" hidden>Se déconnecter</button>
                 <button type="button" class="settings-button" id="settings-button" aria-label="Ouvrir les paramètres" title="Paramètres">⚙️</button>
             </nav>
         </div>
@@ -41,100 +46,265 @@
     <main class="catalogue">
         <h2>Gestion de la boutique</h2>
 
-        <!-- Authentification admin : le mot de passe est envoyé dans le header x-admin-key -->
-        <section class="admin-section">
-            <h3>Authentification</h3>
+        <!-- ============ ÉCRAN DE CONNEXION ============
+             Deux modes : compte (identifiant/mot de passe, créé par le Super
+             Admin) ou clé Super Admin (ADMIN_KEY du .env). Le token de session
+             reçu est stocké dans sessionStorage et envoyé en « Authorization:
+             Bearer » sur les routes protégées. -->
+        <section class="admin-section admin-login-card" id="admin-login" aria-labelledby="admin-login-title">
+            <h3 id="admin-login-title">Connexion administrateur</h3>
             <form id="admin-auth-form" class="admin-auth-form">
-                <div class="form-group">
-                    <label for="admin-key">Mot de passe Admin</label>
-                    <input type="password" id="admin-key" name="adminKey" autocomplete="current-password" placeholder="Mot de passe administrateur" required>
+                <!-- Choix du mode de connexion -->
+                <div class="admin-login-modes" role="radiogroup" aria-label="Mode de connexion">
+                    <label class="admin-mode-option">
+                        <input type="radio" name="login-mode" value="account" checked>
+                        <span>Compte (identifiant)</span>
+                    </label>
+                    <label class="admin-mode-option">
+                        <input type="radio" name="login-mode" value="key">
+                        <span>Clé Super Admin</span>
+                    </label>
                 </div>
-                <p class="admin-auth-hint">Ce mot de passe est transmis dans le header <code>x-admin-key</code> pour autoriser l'ajout, la modification et la suppression de produits.</p>
+
+                <!-- Champs du mode « compte » -->
+                <div id="login-account-fields">
+                    <div class="form-group">
+                        <label for="admin-username">Identifiant</label>
+                        <input type="text" id="admin-username" name="username" autocomplete="username" placeholder="ex. support1">
+                    </div>
+                    <div class="form-group">
+                        <label for="admin-password">Mot de passe</label>
+                        <input type="password" id="admin-password" name="password" autocomplete="current-password" placeholder="Mot de passe">
+                    </div>
+                </div>
+
+                <!-- Champs du mode « clé Super Admin » -->
+                <div id="login-key-fields" hidden>
+                    <div class="form-group">
+                        <label for="admin-key">Clé Super Admin</label>
+                        <input type="password" id="admin-key" name="adminKey" autocomplete="current-password" placeholder="Clé ADMIN_KEY">
+                    </div>
+                </div>
+
+                <p class="admin-login-error" id="admin-login-error" role="alert" hidden></p>
+                <button type="submit" class="btn btn-primary" id="admin-login-button">Se connecter</button>
             </form>
+            <p class="admin-auth-hint">Les comptes sont créés par le Super Admin (onglet « Équipe &amp; Accès »). La clé Super Admin est définie dans le fichier <code>.env</code> côté serveur (<code>ADMIN_KEY</code>).</p>
         </section>
 
-        <!-- Formulaire pour ajouter / modifier un produit -->
-        <section class="admin-section">
-            <h3 id="product-form-title">Ajouter un nouveau produit</h3>
-            <form id="product-form">
-                <div class="form-group">
-                    <label for="name">Nom du produit</label>
-                    <input type="text" id="name" name="name" required>
-                </div>
-                
-                <div class="form-group">
-                    <label for="category">Catégorie</label>
-                    <select id="category" name="category" required>
-                        <option value="">Sélectionner une catégorie</option>
-                        <option value="audio">Audio</option>
-                        <option value="accessoires">Accessoires</option>
-                        <option value="peripheriques">Périphériques</option>
-                    </select>
-                </div>
-                
-                <div class="form-group">
-                    <label for="price">Prix (€)</label>
-                    <input type="number" id="price" name="price" step="0.01" required>
-                </div>
-                
-                <div class="form-group">
-                    <label for="image">URL de l'image</label>
-                    <input type="url" id="image" name="image" placeholder="https://example.com/image.jpg">
-                </div>
-                
-                <div class="form-group">
-                    <label for="description">Description</label>
-                    <textarea id="description" name="description" rows="3"></textarea>
-                </div>
-                
-                <div class="form-group">
-                    <label for="stock">Stock</label>
-                    <input type="number" id="stock" name="stock" value="10" min="0">
-                </div>
-                
-                <button type="submit" class="btn btn-primary" id="product-submit">Ajouter le produit</button>
-                <button type="button" class="btn btn-ghost" id="product-cancel-edit" hidden>Annuler la modification</button>
-            </form>
-        </section>
+        <!-- ============ CONTENU ADMIN (après connexion) ============ -->
+        <div id="admin-content" hidden>
 
-        <!-- Tableau des produits (modifier / supprimer) -->
-        <section class="admin-section">
-            <h3>Produits existants</h3>
-            <table id="products-table">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Nom</th>
-                        <th>Catégorie</th>
-                        <th>Prix (€)</th>
-                        <th>Stock</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="products-tbody">
-                    <!-- Les produits seront affichés ici -->
-                </tbody>
-            </table>
-        </section>
+            <!-- Bandeau : compte connecté + navigation par onglets.
+                 Les onglets visibles sont calculés par admin.js selon les
+                 permissions du compte connecté (products / sales / support,
+                 plus « Équipe & Accès » réservé au Super Admin). -->
+            <div class="admin-topbar">
+                <p class="admin-user-badge" id="admin-user-badge"></p>
+                <nav class="admin-tabs" id="admin-tabs" role="tablist" aria-label="Sections de l'administration">
+                    <button type="button" class="admin-tab" data-tab="products" role="tab" aria-selected="false" hidden>📦 Produits</button>
+                    <button type="button" class="admin-tab" data-tab="sales" role="tab" aria-selected="false" hidden>🏷️ Soldes</button>
+                    <button type="button" class="admin-tab" data-tab="support" role="tab" aria-selected="false" hidden>🎧 Tickets Support</button>
+                    <button type="button" class="admin-tab" data-tab="team" role="tab" aria-selected="false" hidden>👥 Équipe &amp; Accès</button>
+                </nav>
+            </div>
 
-        <!-- Tableau des commandes -->
-        <section class="admin-section">
-            <h3>Commandes passées</h3>
-            <table id="orders-table">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Date</th>
-                        <th>Client</th>
-                        <th>Articles</th>
-                        <th>Total (€)</th>
-                    </tr>
-                </thead>
-                <tbody id="orders-tbody">
-                    <!-- Les commandes seront affichées ici -->
-                </tbody>
-            </table>
-        </section>
+            <!-- ==================== ONGLET PRODUITS ==================== -->
+            <div class="admin-tab-panel" id="tab-products" hidden>
+                <!-- Formulaire pour ajouter / modifier un produit -->
+                <section class="admin-section">
+                    <h3 id="product-form-title">Ajouter un nouveau produit</h3>
+                    <form id="product-form">
+                        <div class="form-group">
+                            <label for="name">Nom du produit</label>
+                            <input type="text" id="name" name="name" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="category">Catégorie</label>
+                            <select id="category" name="category" required>
+                                <option value="">Sélectionner une catégorie</option>
+                                <option value="audio">Audio</option>
+                                <option value="accessoires">Accessoires</option>
+                                <option value="peripheriques">Périphériques</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="price">Prix (€)</label>
+                            <input type="number" id="price" name="price" step="0.01" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="image">URL de l'image</label>
+                            <input type="url" id="image" name="image" placeholder="https://example.com/image.jpg">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="description">Description</label>
+                            <textarea id="description" name="description" rows="3"></textarea>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="stock">Stock</label>
+                            <input type="number" id="stock" name="stock" value="10" min="0">
+                        </div>
+
+                        <button type="submit" class="btn btn-primary" id="product-submit">Ajouter le produit</button>
+                        <button type="button" class="btn btn-ghost" id="product-cancel-edit" hidden>Annuler la modification</button>
+                    </form>
+                </section>
+
+                <!-- Tableau des produits (modifier / supprimer) -->
+                <section class="admin-section">
+                    <h3>Produits existants</h3>
+                    <table id="products-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Nom</th>
+                                <th>Catégorie</th>
+                                <th>Prix (€)</th>
+                                <th>Stock</th>
+                                <th>Solde</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="products-tbody">
+                            <!-- Les produits seront affichés ici -->
+                        </tbody>
+                    </table>
+                </section>
+            </div>
+
+            <!-- ==================== ONGLET SOLDES ==================== -->
+            <div class="admin-tab-panel" id="tab-sales" hidden>
+                <section class="admin-section">
+                    <h3>Gestion des soldes</h3>
+                    <p class="admin-tab-hint">Activez une solde et choisissez le pourcentage de réduction appliqué au produit.</p>
+                    <table id="sales-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Produit</th>
+                                <th>Prix (€)</th>
+                                <th>Solde actuelle</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sales-tbody">
+                            <!-- Les lignes seront affichées ici -->
+                        </tbody>
+                    </table>
+                </section>
+            </div>
+
+            <!-- ==================== ONGLET TICKETS SUPPORT ==================== -->
+            <div class="admin-tab-panel" id="tab-support" hidden>
+                <section class="admin-section">
+                    <h3>Tickets support</h3>
+                    <table id="tickets-table">
+                        <thead>
+                            <tr>
+                                <th>N°</th>
+                                <th>Date</th>
+                                <th>Client</th>
+                                <th>Sujet</th>
+                                <th>Statut</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tickets-tbody">
+                            <!-- Les tickets seront affichés ici -->
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- Détail d'un ticket : statut, réponse client, note interne -->
+                <section class="admin-section" id="ticket-detail" hidden>
+                    <h3 id="ticket-detail-title">Ticket</h3>
+                    <p class="admin-tab-hint" id="ticket-detail-meta"></p>
+                    <blockquote class="ticket-message" id="ticket-detail-message"></blockquote>
+                    <div class="form-group">
+                        <label for="ticket-status">Statut</label>
+                        <select id="ticket-status">
+                            <option value="nouveau">Nouveau</option>
+                            <option value="en_cours">En cours</option>
+                            <option value="résolu">Résolu</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="ticket-reply">Réponse envoyée au client</label>
+                        <textarea id="ticket-reply" rows="3" placeholder="Rédigez la réponse qui sera envoyée au client…"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="ticket-note">Note interne (non visible par le client)</label>
+                        <textarea id="ticket-note" rows="2" placeholder="Note pour l'équipe…"></textarea>
+                    </div>
+                    <p class="admin-login-error" id="ticket-detail-error" role="alert" hidden></p>
+                    <div class="admin-actions">
+                        <button type="button" class="btn btn-primary" id="ticket-save">💾 Enregistrer</button>
+                        <button type="button" class="btn btn-ghost" id="ticket-detail-close">Fermer</button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ==================== ONGLET ÉQUIPE & ACCÈS (Super Admin) ==================== -->
+            <div class="admin-tab-panel" id="tab-team" hidden>
+                <section class="admin-section">
+                    <h3>Créer un compte</h3>
+                    <form id="team-form" class="team-form">
+                        <div class="form-group">
+                            <label for="team-username">Identifiant</label>
+                            <input type="text" id="team-username" required placeholder="ex. support1" autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label for="team-password">Mot de passe (6 caractères min.)</label>
+                            <input type="password" id="team-password" required minlength="6" autocomplete="new-password">
+                        </div>
+                        <div class="form-group">
+                            <label for="team-role">Rôle</label>
+                            <select id="team-role">
+                                <option value="admin">Admin</option>
+                                <option value="support">Support</option>
+                            </select>
+                        </div>
+                        <fieldset class="form-group team-permissions">
+                            <legend>Autorisations</legend>
+                            <label class="team-perm-option">
+                                <input type="checkbox" name="team-perm" value="products"> Produits
+                            </label>
+                            <label class="team-perm-option">
+                                <input type="checkbox" name="team-perm" value="sales"> Soldes
+                            </label>
+                            <label class="team-perm-option">
+                                <input type="checkbox" name="team-perm" value="support"> Support
+                            </label>
+                        </fieldset>
+                        <p class="admin-login-error" id="team-error" role="alert" hidden></p>
+                        <button type="submit" class="btn btn-primary" id="team-submit">Créer le compte</button>
+                    </form>
+                </section>
+
+                <section class="admin-section">
+                    <h3>Comptes existants</h3>
+                    <table id="users-table">
+                        <thead>
+                            <tr>
+                                <th>Identifiant</th>
+                                <th>Rôle</th>
+                                <th>Autorisations</th>
+                                <th>Accès</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-tbody">
+                            <!-- Les comptes seront affichés ici -->
+                        </tbody>
+                    </table>
+                </section>
+            </div>
+        </div>
     </main>
 
     <script src="js/settings.js"></script>

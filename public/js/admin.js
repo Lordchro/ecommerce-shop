@@ -1,29 +1,241 @@
-// Gestion de la page d'administration
-// Les requêtes d'écriture (POST/PUT/DELETE /api/products) envoient le
-// mot de passe admin dans le header "x-admin-key" (vérifié côté serveur).
+// Gestion de la page d'administration — multi-comptes hiérarchisés.
+// Connexion : compte (identifiant/mot de passe) OU clé Super Admin (ADMIN_KEY).
+// Le token de session reçu de POST /api/admin/login est stocké dans
+// sessionStorage puis envoyé dans le header « Authorization: Bearer <token> »
+// sur toutes les routes protégées (produits, soldes, tickets, équipe).
+// Les onglets visibles dépendent des permissions du compte connecté :
+// 'products', 'sales', 'support' + « Équipe & Accès » réservé au Super Admin.
 
-const ADMIN_KEY_STORAGE = 'techshop-admin-key';
+const SESSION_STORAGE = 'techshop-admin-session';
 
+// Compte connecté : { token, role, permissions, username } ou null
+let currentSession = null;
 // Produit en cours de modification (null = mode ajout)
 let editingProductId = null;
+// Ticket ouvert dans le panneau de détail (null = aucun)
+let openTicketId = null;
 
-document.addEventListener('DOMContentLoaded', function() {
-    // --- Mot de passe admin -------------------------------------------------
-    const adminKeyInput = document.getElementById('admin-key');
+// Correspondance onglet → permission requise
+const TAB_PERMISSIONS = { products: 'products', sales: 'sales', support: 'support' };
+const ALL_TABS = ['products', 'sales', 'support', 'team'];
 
-    // Mémorise le mot de passe pour la session courante
-    const savedKey = sessionStorage.getItem(ADMIN_KEY_STORAGE);
-    if (savedKey) adminKeyInput.value = savedKey;
+/* ---------- Session ---------- */
 
-    adminKeyInput.addEventListener('input', function() {
-        sessionStorage.setItem(ADMIN_KEY_STORAGE, adminKeyInput.value);
+function loadSession() {
+    try {
+        return JSON.parse(sessionStorage.getItem(SESSION_STORAGE));
+    } catch (e) {
+        return null;
+    }
+}
+
+function saveSession(session) {
+    currentSession = session;
+    sessionStorage.setItem(SESSION_STORAGE, JSON.stringify(session));
+}
+
+function clearSession() {
+    currentSession = null;
+    sessionStorage.removeItem(SESSION_STORAGE);
+}
+
+function isSuperAdmin() {
+    return !!currentSession && currentSession.role === 'superadmin';
+}
+
+// Le Super Admin a tous les droits ; sinon il faut la permission exacte.
+function hasPermission(permission) {
+    if (!currentSession) return false;
+    if (currentSession.role === 'superadmin') return true;
+    return Array.isArray(currentSession.permissions)
+        && currentSession.permissions.includes(permission);
+}
+
+/* ---------- Utilitaires ---------- */
+
+// Échappe les chaînes insérées dans le HTML (noms, sujets, messages…).
+function escapeHtml(value) {
+    return String(value === null || value === undefined ? '' : value)
+        .replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+}
+
+// fetch ajouté du header « Authorization: Bearer » du compte connecté.
+// En cas de 401 (session expirée / révoquée), purge la session et
+// renvoie l'écran de connexion avant de transmettre la réponse.
+async function apiFetch(url, options = {}) {
+    const headers = Object.assign(
+        { 'Content-Type': 'application/json' },
+        options.headers || {}
+    );
+    if (currentSession) headers['Authorization'] = 'Bearer ' + currentSession.token;
+    const response = await fetch(url, Object.assign({}, options, { headers }));
+    if (response.status === 401) {
+        clearSession();
+        showLogin('Session expirée ou révoquée. Veuillez vous reconnecter.');
+    }
+    return response;
+}
+
+/* ---------- Écrans (connexion / contenu) ---------- */
+
+// Affiche l'écran de connexion (et masque le contenu)
+function showLogin(message) {
+    document.getElementById('admin-content').hidden = true;
+    document.getElementById('admin-logout-button').hidden = true;
+    document.getElementById('admin-login').hidden = false;
+    const error = document.getElementById('admin-login-error');
+    error.textContent = message || '';
+    error.hidden = !message;
+    const input = document.getElementById('admin-username');
+    input.value = '';
+    input.focus();
+}
+
+// Affiche le contenu admin après connexion réussie et configure les onglets
+function showAdminContent(session) {
+    saveSession(session);
+    document.getElementById('admin-login').hidden = true;
+    document.getElementById('admin-content').hidden = false;
+    document.getElementById('admin-logout-button').hidden = false;
+
+    // Badge du compte connecté
+    const roleLabel = isSuperAdmin()
+        ? 'Super Admin'
+        : (currentSession.role === 'support' ? 'Support' : 'Admin');
+    document.getElementById('admin-user-badge').innerHTML =
+        `Connecté : <strong>${escapeHtml(currentSession.username)}</strong> ` +
+        `<span class="admin-role-badge">${escapeHtml(roleLabel)}</span>`;
+
+    setupTabs();
+}
+
+// Affiche uniquement les onglets autorisés puis active le premier.
+function setupTabs() {
+    document.querySelectorAll('.admin-tab').forEach(tab => {
+        const name = tab.dataset.tab;
+        const allowed = name === 'team'
+            ? isSuperAdmin()
+            : hasPermission(TAB_PERMISSIONS[name]);
+        tab.hidden = !allowed;
     });
+    const firstVisible = Array.from(document.querySelectorAll('.admin-tab'))
+        .find(tab => !tab.hidden);
+    if (firstVisible) activateTab(firstVisible.dataset.tab);
+}
+
+// Active un onglet : met à jour l'état des boutons, des panneaux
+// et déclenche le chargement différé des données.
+function activateTab(name) {
+    document.querySelectorAll('.admin-tab').forEach(tab => {
+        const selected = tab.dataset.tab === name;
+        tab.classList.toggle('is-active', selected);
+        tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+    });
+    ALL_TABS.forEach(tabName => {
+        document.getElementById('tab-' + tabName).hidden = tabName !== name;
+    });
+
+    // Chargement différé des données de l'onglet actif
+    if (name === 'products') loadProducts();
+    if (name === 'sales') loadSales();
+    if (name === 'support') loadTickets();
+    if (name === 'team') loadUsers();
+}
+
+/* ---------- Démarrage ---------- */
+
+document.addEventListener('DOMContentLoaded', function () {
+    const loginForm = document.getElementById('admin-auth-form');
+    const loginButton = document.getElementById('admin-login-button');
+
+    // --- Bascule du mode de connexion (compte ↔ clé Super Admin) ---------
+    loginForm.querySelectorAll('input[name="login-mode"]').forEach(radio => {
+        radio.addEventListener('change', function () {
+            const isKey = loginForm.querySelector('input[name="login-mode"]:checked').value === 'key';
+            document.getElementById('login-account-fields').hidden = isKey;
+            document.getElementById('login-key-fields').hidden = !isKey;
+        });
+    });
+
+    // --- Soumission : POST /api/admin/login (compte ou clé) --------------
+    loginForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const mode = loginForm.querySelector('input[name="login-mode"]:checked').value;
+        const payload = mode === 'key'
+            ? { adminKey: document.getElementById('admin-key').value.trim() }
+            : {
+                username: document.getElementById('admin-username').value.trim(),
+                password: document.getElementById('admin-password').value
+            };
+
+        if (mode === 'key' && !payload.adminKey) return;
+        if (mode === 'account' && (!payload.username || !payload.password)) return;
+
+        loginButton.disabled = true;
+        try {
+            const response = await fetch('/api/admin/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json().catch(() => ({}));
+            if (response.ok && data.token) {
+                showAdminContent({
+                    token: data.token,
+                    role: data.role,
+                    permissions: data.permissions || [],
+                    username: data.username
+                });
+            } else {
+                showLogin(data.error || 'Identifiants incorrects.');
+            }
+        } catch (error) {
+            console.error('Erreur lors de la connexion:', error);
+            showLogin('Erreur réseau : le serveur est-il démarré ?');
+        } finally {
+            loginButton.disabled = false;
+        }
+    });
+
+    // --- Déconnexion : vide la session ------------------------------------
+    document.getElementById('admin-logout-button').addEventListener('click', function () {
+        clearSession();
+        editingProductId = null;
+        openTicketId = null;
+        showLogin();
+    });
+
+    // --- Navigation par onglets (délégation) -------------------------------
+    document.getElementById('admin-tabs').addEventListener('click', function (e) {
+        const tab = e.target.closest('.admin-tab');
+        if (tab && !tab.hidden) activateTab(tab.dataset.tab);
+    });
+
+    // --- Détail d'un ticket : enregistrer / fermer -------------------------
+    document.getElementById('ticket-save').addEventListener('click', saveTicket);
+    document.getElementById('ticket-detail-close').addEventListener('click', function () {
+        openTicketId = null;
+        document.getElementById('ticket-detail').hidden = true;
+    });
+
+    // --- Formulaire « Équipe & Accès » : création d'un compte --------------
+    document.getElementById('team-form').addEventListener('submit', createAccount);
+
+    // --- Gate de connexion au démarrage -------------------------------------
+    const saved = loadSession();
+    if (saved && saved.token) {
+        showAdminContent(saved);
+    } else {
+        showLogin();
+    }
 
     // --- Formulaire d'ajout / modification de produit -----------------------
     const productForm = document.getElementById('product-form');
     const cancelButton = document.getElementById('product-cancel-edit');
 
-    productForm.addEventListener('submit', async function(e) {
+    productForm.addEventListener('submit', async function (e) {
         e.preventDefault();
 
         const formData = new FormData(this);
@@ -40,50 +252,31 @@ document.addEventListener('DOMContentLoaded', function() {
         const url = isEdit ? `/api/products/${editingProductId}` : '/api/products';
 
         try {
-            const response = await adminFetch(url, {
+            // Le 401 éventuel est géré par apiFetch (retour à l'écran login).
+            const response = await apiFetch(url, {
                 method: isEdit ? 'PUT' : 'POST',
                 body: JSON.stringify(productData)
             });
-
-            const result = await response.json();
 
             if (response.ok) {
                 alert(isEdit ? 'Produit modifié avec succès !' : 'Produit ajouté avec succès !');
                 exitEditMode();
                 loadProducts();
-            } else if (response.status === 401) {
-                alert('Accès refusé : mot de passe admin incorrect.');
             } else {
-                alert('Erreur : ' + result.error);
+                const result = await response.json().catch(() => ({}));
+                alert('Erreur : ' + (result.error || 'HTTP ' + response.status));
             }
         } catch (error) {
-            console.error('Erreur lors de l\'envoi du produit:', error);
-            alert('Erreur réseau lors de l\'envoi du produit.');
+            console.error("Erreur lors de l'envoi du produit:", error);
+            alert("Erreur réseau lors de l'envoi du produit.");
         }
     });
 
     cancelButton.addEventListener('click', exitEditMode);
-
-    // --- Chargement initial --------------------------------------------------
-    loadProducts();
-    loadOrders();
 });
 
-// Renvoie le mot de passe admin saisi (ou chaîne vide)
-function getAdminKey() {
-    const input = document.getElementById('admin-key');
-    return input ? input.value.trim() : '';
-}
+/* ---------- Produits ---------- */
 
-// fetch générique qui ajoute le header x-admin-key
-function adminFetch(url, options = {}) {
-    const headers = Object.assign(
-        { 'Content-Type': 'application/json' },
-        options.headers || {}
-    );
-    headers['x-admin-key'] = getAdminKey();
-    return fetch(url, Object.assign({}, options, { headers }));
-}
 // Bascule le formulaire du mode "modification" au mode "ajout"
 function exitEditMode() {
     editingProductId = null;
@@ -113,17 +306,15 @@ async function deleteProduct(id, name) {
     if (!confirm(`Supprimer le produit « ${name} » ?`)) return;
 
     try {
-        const response = await adminFetch(`/api/products/${id}`, { method: 'DELETE' });
+        const response = await apiFetch(`/api/products/${id}`, { method: 'DELETE' });
 
         if (response.ok) {
             alert('Produit supprimé.');
             if (editingProductId === id) exitEditMode();
             loadProducts();
-        } else if (response.status === 401) {
-            alert('Accès refusé : mot de passe admin incorrect.');
         } else {
-            const result = await response.json();
-            alert('Erreur : ' + result.error);
+            const result = await response.json().catch(() => ({}));
+            alert('Erreur : ' + (result.error || 'HTTP ' + response.status));
         }
     } catch (error) {
         console.error('Erreur lors de la suppression du produit:', error);
@@ -131,30 +322,34 @@ async function deleteProduct(id, name) {
     }
 }
 
-// Charge et affiche la liste des produits
+// Charge et affiche la liste des produits (onglet Produits)
 async function loadProducts() {
     const tbody = document.getElementById('products-tbody');
     try {
-        const response = await fetch('/api/products');
+        const response = await apiFetch('/api/products');
         const products = await response.json();
 
         tbody.innerHTML = '';
 
         if (products.length === 0) {
             const row = document.createElement('tr');
-            row.innerHTML = '<td colspan="6" style="text-align: center;">Aucun produit enregistré</td>';
+            row.innerHTML = '<td colspan="7" style="text-align: center;">Aucun produit enregistré</td>';
             tbody.appendChild(row);
             return;
         }
 
         products.forEach(product => {
             const row = document.createElement('tr');
+            const saleBadge = (product.onSale && product.discountPercent > 0)
+                ? `<span class="sale-badge">-${product.discountPercent}%</span>`
+                : '<span class="sale-none">Non</span>';
             row.innerHTML = `
                 <td>${product.id}</td>
-                <td>${product.name}</td>
-                <td>${product.category}</td>
+                <td>${escapeHtml(product.name)}</td>
+                <td>${escapeHtml(product.category)}</td>
                 <td>${Number(product.price).toFixed(2)}</td>
                 <td>${product.stock}</td>
+                <td class="admin-sale-cell">${saleBadge}</td>
                 <td class="admin-actions">
                     <button type="button" class="btn btn-ghost btn-small" data-action="edit">Modifier</button>
                     <button type="button" class="btn btn-danger btn-small" data-action="delete">Supprimer</button>
@@ -166,52 +361,376 @@ async function loadProducts() {
         });
     } catch (error) {
         console.error('Erreur lors du chargement des produits:', error);
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">Erreur de chargement</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">Erreur de chargement</td></tr>';
     }
 }
 
-// Charge et affiche les commandes
-async function loadOrders() {
-    try {
-        const response = await fetch('/api/orders');
-        const orders = await response.json();
+/* ---------- Soldes ---------- */
 
-        const tbody = document.getElementById('orders-tbody');
+// Charge la liste des produits dans l'onglet Soldes.
+async function loadSales() {
+    const tbody = document.getElementById('sales-tbody');
+    try {
+        const response = await apiFetch('/api/products');
+        const products = await response.json();
+
         tbody.innerHTML = '';
 
-        if (orders.length === 0) {
+        if (products.length === 0) {
             const row = document.createElement('tr');
-            row.innerHTML = '<td colspan="5" style="text-align: center;">Aucune commande enregistrée</td>';
+            row.innerHTML = '<td colspan="5" style="text-align: center;">Aucun produit enregistré</td>';
             tbody.appendChild(row);
             return;
         }
 
-        orders.forEach(order => {
-            const date = new Date(order.createdAt);
-            const formattedDate = date.toLocaleDateString('fr-FR', {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
-            });
-
-            const customerName = order.customer?.name || 'Client inconnu';
-
+        products.forEach(product => {
             const row = document.createElement('tr');
+            const saleBadge = (product.onSale && product.discountPercent > 0)
+                ? `<span class="sale-badge">-${product.discountPercent}%</span>`
+                : '<span class="sale-none">Non</span>';
             row.innerHTML = `
-                <td>${order.id}</td>
-                <td>${formattedDate}</td>
-                <td>${customerName}</td>
-                <td>${order.items.map(item => `${item.name} (x${item.quantity})`).join('<br>')}</td>
-                <td>${Number(order.total).toFixed(2)}</td>
+                <td>${product.id}</td>
+                <td>${escapeHtml(product.name)}</td>
+                <td>${Number(product.price).toFixed(2)}</td>
+                <td class="admin-sale-cell">${saleBadge}</td>
+                <td class="admin-actions">
+                    <button type="button" class="btn btn-ghost btn-small" data-action="sale">Gérer</button>
+                </td>
             `;
-
+            row.querySelector('[data-action="sale"]').addEventListener('click', () => toggleSaleEditor(row, product));
             tbody.appendChild(row);
         });
     } catch (error) {
-        console.error('Erreur lors du chargement des commandes:', error);
-        const tbody = document.getElementById('orders-tbody');
+        console.error('Erreur lors du chargement des soldes:', error);
         tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">Erreur de chargement</td></tr>';
+    }
+}
+
+// Ouvre (ou ferme) le contrôle rapide de solde sous la ligne du produit.
+// Le contrôle permet d'activer/désactiver la solde, de saisir le % de
+// réduction (0-99) puis de valider via PUT /api/products/:id.
+function toggleSaleEditor(row, product) {
+    // Un seul contrôle ouvert à la fois : on referme celui éventuellement visible.
+    const existing = document.querySelector('.sale-editor-row');
+    if (existing) {
+        const wasForSameProduct = existing.dataset.productId === String(product.id);
+        existing.remove();
+        if (wasForSameProduct) return; // clic sur « Gérer » = toggle
+    }
+
+    const editorRow = document.createElement('tr');
+    editorRow.className = 'sale-editor-row';
+    editorRow.dataset.productId = product.id;
+    editorRow.innerHTML = `
+        <td colspan="5">
+            <div class="sale-editor">
+                <strong>Solde — ${escapeHtml(product.name)}</strong>
+                <label class="sale-editor-toggle">
+                    <input type="checkbox" class="sale-editor-enabled"
+                        ${product.onSale ? 'checked' : ''}>
+                    Activer la solde
+                </label>
+                <label class="sale-editor-percent">
+                    Réduction (%)
+                    <input type="number" class="sale-editor-input" min="0" max="99" step="1"
+                        value="${product.discountPercent || 0}">
+                </label>
+                <span class="sale-editor-error" role="alert" hidden></span>
+                <button type="button" class="btn btn-primary btn-small" data-action="save-sale">Valider</button>
+                <button type="button" class="btn btn-ghost btn-small" data-action="cancel-sale">Annuler</button>
+            </div>
+        </td>
+    `;
+    row.after(editorRow);
+
+    const enabledInput = editorRow.querySelector('.sale-editor-enabled');
+    const percentInput = editorRow.querySelector('.sale-editor-input');
+    const errorEl = editorRow.querySelector('.sale-editor-error');
+
+    // Le % n'a de sens que si la solde est activée.
+    percentInput.disabled = !enabledInput.checked;
+    enabledInput.addEventListener('change', () => {
+        percentInput.disabled = !enabledInput.checked;
+    });
+
+    editorRow.querySelector('[data-action="cancel-sale"]').addEventListener('click', () => editorRow.remove());
+
+    editorRow.querySelector('[data-action="save-sale"]').addEventListener('click', async () => {
+        const onSale = enabledInput.checked;
+        let discountPercent = parseInt(percentInput.value, 10);
+
+        // Validation locale (cohérente avec le serveur) avant l'envoi.
+        if (!Number.isInteger(discountPercent) || discountPercent < 0 || discountPercent > 99) {
+            errorEl.textContent = 'Le pourcentage doit être un entier entre 0 et 99.';
+            errorEl.hidden = false;
+            return;
+        }
+        if (!onSale) discountPercent = 0;
+
+        errorEl.hidden = true;
+        try {
+            const response = await apiFetch(`/api/products/${product.id}`, {
+                method: 'PUT',
+                body: JSON.stringify({ onSale, discountPercent })
+            });
+            if (response.ok) {
+                editorRow.remove();
+                loadSales();
+            } else {
+                const result = await response.json().catch(() => ({}));
+                errorEl.textContent = result.error || 'Erreur lors de la mise à jour.';
+                errorEl.hidden = false;
+            }
+        } catch (error) {
+            console.error('Erreur lors de la mise à jour de la solde:', error);
+            errorEl.textContent = 'Erreur réseau lors de la mise à jour.';
+            errorEl.hidden = false;
+        }
+    });
+
+    percentInput.focus();
+}
+
+/* ---------- Tickets support ---------- */
+
+// Libellés lisibles des statuts de ticket.
+const TICKET_STATUS_LABELS = {
+    'nouveau': 'Nouveau',
+    'en_cours': 'En cours',
+    'résolu': 'Résolu'
+};
+
+// Charge et affiche la liste des tickets (permission 'support').
+async function loadTickets() {
+    const tbody = document.getElementById('tickets-tbody');
+    try {
+        const response = await apiFetch('/api/support/tickets');
+        const tickets = await response.json();
+
+        tbody.innerHTML = '';
+
+        if (!Array.isArray(tickets) || tickets.length === 0) {
+            const row = document.createElement('tr');
+            row.innerHTML = '<td colspan="6" style="text-align: center;">Aucun ticket pour le moment</td>';
+            tbody.appendChild(row);
+            return;
+        }
+
+        // Les tickets les plus récents d'abord.
+        tickets.slice().sort((a, b) => b.id - a.id).forEach(ticket => {
+            const row = document.createElement('tr');
+            const date = new Date(ticket.createdAt);
+            const formattedDate = date.toLocaleDateString('fr-FR', {
+                day: '2-digit', month: '2-digit', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
+            });
+            const statusLabel = TICKET_STATUS_LABELS[ticket.status] || ticket.status;
+            row.innerHTML = `
+                <td>#${ticket.id}</td>
+                <td>${formattedDate}</td>
+                <td>${escapeHtml(ticket.name)}<br><small>${escapeHtml(ticket.email)}</small></td>
+                <td>${escapeHtml(ticket.subject)}</td>
+                <td><span class="ticket-status ticket-status-${escapeHtml(ticket.status)}">${escapeHtml(statusLabel)}</span></td>
+                <td class="admin-actions">
+                    <button type="button" class="btn btn-ghost btn-small" data-action="open">Ouvrir</button>
+                </td>
+            `;
+            row.querySelector('[data-action="open"]').addEventListener('click', () => openTicket(ticket));
+            tbody.appendChild(row);
+        });
+    } catch (error) {
+        console.error('Erreur lors du chargement des tickets:', error);
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">Erreur de chargement</td></tr>';
+    }
+}
+
+// Ouvre le panneau de détail et le pré-remplit avec le ticket choisi.
+function openTicket(ticket) {
+    openTicketId = ticket.id;
+    document.getElementById('ticket-detail').hidden = false;
+    document.getElementById('ticket-detail-title').textContent =
+        `Ticket #${ticket.id} — ${ticket.subject}`;
+    document.getElementById('ticket-detail-meta').textContent =
+        `${ticket.name} <${ticket.email}> — créé le ${new Date(ticket.createdAt).toLocaleString('fr-FR')}`;
+    document.getElementById('ticket-detail-message').textContent = ticket.message;
+    document.getElementById('ticket-status').value = ticket.status;
+    document.getElementById('ticket-reply').value = ticket.reply || '';
+    document.getElementById('ticket-note').value = ticket.internalNote || '';
+    const error = document.getElementById('ticket-detail-error');
+    error.hidden = true;
+    error.textContent = '';
+    document.getElementById('ticket-detail').scrollIntoView({ behavior: 'smooth' });
+}
+
+// Enregistre le statut, la réponse et la note interne (PUT /api/support/tickets/:id).
+async function saveTicket() {
+    if (openTicketId === null) return;
+    const error = document.getElementById('ticket-detail-error');
+    error.hidden = true;
+
+    try {
+        const response = await apiFetch(`/api/support/tickets/${openTicketId}`, {
+            method: 'PUT',
+            body: JSON.stringify({
+                status: document.getElementById('ticket-status').value,
+                reply: document.getElementById('ticket-reply').value,
+                internalNote: document.getElementById('ticket-note').value
+            })
+        });
+
+        if (response.ok) {
+            alert('Ticket mis à jour.');
+            openTicketId = null;
+            document.getElementById('ticket-detail').hidden = true;
+            loadTickets();
+        } else {
+            const result = await response.json().catch(() => ({}));
+            error.textContent = result.error || 'Erreur lors de la mise à jour.';
+            error.hidden = false;
+        }
+    } catch (e) {
+        console.error('Erreur lors de la mise à jour du ticket:', e);
+        error.textContent = 'Erreur réseau lors de la mise à jour.';
+        error.hidden = false;
+    }
+}
+
+/* ---------- Équipe & Accès (Super Admin) ---------- */
+
+// Libellés des permissions pour l'affichage.
+const PERMISSION_LABELS = { products: 'Produits', sales: 'Soldes', support: 'Support' };
+
+// Création d'un compte (POST /api/admin/users).
+async function createAccount(e) {
+    e.preventDefault();
+    const error = document.getElementById('team-error');
+    error.hidden = true;
+
+    const permissions = Array.from(
+        document.querySelectorAll('input[name="team-perm"]:checked')
+    ).map(input => input.value);
+
+    const payload = {
+        username: document.getElementById('team-username').value.trim(),
+        password: document.getElementById('team-password').value,
+        role: document.getElementById('team-role').value,
+        permissions
+    };
+
+    try {
+        const response = await apiFetch('/api/admin/users', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+
+        if (response.ok) {
+            document.getElementById('team-form').reset();
+            alert(`Compte « ${payload.username} » créé.`);
+            loadUsers();
+        } else {
+            const result = await response.json().catch(() => ({}));
+            error.textContent = result.error || 'Erreur lors de la création.';
+            error.hidden = false;
+        }
+    } catch (err) {
+        console.error('Erreur lors de la création du compte:', err);
+        error.textContent = 'Erreur réseau lors de la création.';
+        error.hidden = false;
+    }
+}
+
+/* ---------- Équipe & Accès — liste des comptes (suite) ---------- */
+
+// Libellés lisibles des rôles de compte.
+const ACCOUNT_ROLE_LABELS = { admin: 'Admin', support: 'Support' };
+
+// Charge et affiche la liste des comptes (Super Admin uniquement).
+async function loadUsers() {
+    const tbody = document.getElementById('users-tbody');
+    try {
+        const response = await apiFetch('/api/admin/users');
+        const users = await response.json();
+
+        tbody.innerHTML = '';
+
+        if (!Array.isArray(users) || users.length === 0) {
+            const row = document.createElement('tr');
+            row.innerHTML = '<td colspan="5" style="text-align: center;">Aucun compte créé pour le moment</td>';
+            tbody.appendChild(row);
+            return;
+        }
+
+        // Les comptes les plus récents d'abord.
+        users.slice().sort((a, b) => b.id - a.id).forEach(user => {
+            const row = document.createElement('tr');
+            const roleLabel = ACCOUNT_ROLE_LABELS[user.role] || user.role;
+            const permissionsLabel = (Array.isArray(user.permissions) && user.permissions.length > 0)
+                ? user.permissions.map(p => PERMISSION_LABELS[p] || p).join(', ')
+                : '<span class="sale-none">Aucune</span>';
+            const accessLabel = user.active
+                ? '<span class="user-access user-access-active">Actif</span>'
+                : '<span class="user-access user-access-inactive">Inactif</span>';
+            const toggleLabel = user.active ? 'Désactiver' : 'Réactiver';
+            row.innerHTML = `
+                <td>${escapeHtml(user.username)}</td>
+                <td>${escapeHtml(roleLabel)}</td>
+                <td>${permissionsLabel}</td>
+                <td>${accessLabel}</td>
+                <td class="admin-actions">
+                    <button type="button" class="btn btn-ghost btn-small" data-action="toggle">${toggleLabel}</button>
+                    <button type="button" class="btn btn-danger btn-small" data-action="delete-user">Supprimer</button>
+                </td>
+            `;
+            row.querySelector('[data-action="toggle"]').addEventListener('click', () => toggleAccountActive(user));
+            row.querySelector('[data-action="delete-user"]').addEventListener('click', () => deleteAccount(user.id, user.username));
+            tbody.appendChild(row);
+        });
+    } catch (error) {
+        console.error('Erreur lors du chargement des comptes:', error);
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">Erreur de chargement</td></tr>';
+    }
+}
+
+// Active ou désactive l'accès d'un compte (PUT /api/admin/users/:id).
+async function toggleAccountActive(user) {
+    const action = user.active ? 'désactiver' : 'réactiver';
+    if (!confirm(`${user.active ? 'Désactiver' : 'Réactiver'} l'accès du compte « ${user.username} » ?`)) return;
+
+    try {
+        const response = await apiFetch(`/api/admin/users/${user.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({ active: !user.active })
+        });
+
+        if (response.ok) {
+            alert(`Compte « ${user.username} » ${user.active ? 'désactivé' : 'réactivé'}.`);
+            loadUsers();
+        } else {
+            const result = await response.json().catch(() => ({}));
+            alert('Erreur : ' + (result.error || 'HTTP ' + response.status));
+        }
+    } catch (error) {
+        console.error(`Erreur lors de la ${action} du compte:`, error);
+        alert('Erreur réseau lors de la mise à jour du compte.');
+    }
+}
+
+// Supprime un compte (avec confirmation) — DELETE /api/admin/users/:id.
+async function deleteAccount(id, username) {
+    if (!confirm(`Supprimer définitivement le compte « ${username} » ?`)) return;
+
+    try {
+        const response = await apiFetch(`/api/admin/users/${id}`, { method: 'DELETE' });
+
+        if (response.ok) {
+            alert('Compte supprimé.');
+            loadUsers();
+        } else {
+            const result = await response.json().catch(() => ({}));
+            alert('Erreur : ' + (result.error || 'HTTP ' + response.status));
+        }
+    } catch (error) {
+        console.error('Erreur lors de la suppression du compte:', error);
+        alert('Erreur réseau lors de la suppression du compte.');
     }
 }

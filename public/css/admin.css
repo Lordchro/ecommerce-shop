@@ -1,0 +1,125 @@
+/* ==========================================================================
+   TechShop — admin.css
+   Styles spécifiques à admin.html : connexion admin, formulaires,
+   tableaux de gestion. Charger APRÈS base.css, layout.css et shop.css
+   (admin.html réutilise .catalogue de shop.css et le header de layout.css).
+   Note : la règle [hidden] { display:none !important; } est dans base.css.
+   ========================================================================== */
+
+/* ============================ ESPACE ADMIN ============================ */
+.admin-section {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.admin-section h3 { margin-bottom: 1rem; }
+
+.admin-auth-form { display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
+.admin-auth-hint { font-size: .8rem; color: var(--color-muted); }
+
+/* Écran de connexion admin (clé vérifiée côté serveur, stockée en sessionStorage) */
+.admin-login-card { max-width: 480px; }
+.admin-login-card .btn-primary { align-self: flex-start; }
+.admin-login-error {
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border: 1px solid var(--color-danger);
+  border-radius: 8px;
+  padding: .5rem .75rem;
+}
+.admin-logout { white-space: nowrap; }
+
+/* ============================ Formulaires admin ============================ */
+.form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.form-group label { font-size: .82rem; font-weight: 600; }
+.form-group input,
+.form-group select,
+.form-group textarea {
+  padding: .6rem .75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* ============================ Tableaux admin ============================ */
+#products-table, #orders-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .88rem;
+}
+#products-table th, #orders-table th,
+#products-table td, #orders-table td {
+  padding: .6rem .75rem;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+#products-table th, #orders-table th { font-weight: 600; color: var(--color-muted); }
+
+/* ============================ Actions / boutons admin ============================ */
+.admin-actions { display: flex; gap: 8px; }
+.btn-small { padding: .35rem .7rem; font-size: .8rem; }
+.btn-danger {
+  background: #dc2626;
+  color: #fff;
+  border: 1px solid #dc2626;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-danger:hover { background: #b91c1c; border-color: #b91c1c; }
+
+/* ============================ Mise en solde (admin) ============================ */
+.sale-badge {
+  display: inline-block;
+  background: var(--color-danger);
+  color: #fff;
+  font-weight: 700;
+  font-size: .78rem;
+  border-radius: 999px;
+  padding: .15rem .55rem;
+}
+.sale-none { color: var(--color-muted); }
+
+/* Contrôle rapide de solde affiché sous la ligne du produit */
+.sale-editor-row > td { background: var(--color-bg); }
+.sale-editor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sale-editor-toggle,
+.sale-editor-percent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .82rem;
+  font-weight: 600;
+}
+.sale-editor-input {
+  width: 70px;
+  padding: .35rem .5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+.sale-editor-input:disabled { opacity: .5; }
+.sale-editor-error {
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--color-danger);
+}

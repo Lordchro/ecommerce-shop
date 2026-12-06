@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TechShop — Boutique tech en ligne</title>
   <meta name="description" content="TechShop : votre boutique en ligne de produits high-tech — audio, accessoires, ordinateurs et plus encore." />
-  <link rel="stylesheet" href="css/style.css" />
+  <!-- Styles fractionnés : variables/reset (base) → header/tiroirs/modale (layout) → catalogue/produit (shop) -->
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/shop.css" />
   <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
   <script>
     (function () {
@@ -19,16 +22,18 @@
 </head>
 <body>
 
-  <!-- ============================ HEADER (fixe) ============================ -->
+  <!-- ============================ HEADER (fixe, deux étages) ============================ -->
   <header class="site-header">
-    <div class="header-inner">
+
+    <!-- ===== Étage 1 : logo + recherche + actions ===== -->
+    <div class="header-inner header-top">
       <!-- Logo / nom de la boutique -->
       <a href="index.html" class="logo">
         <span class="logo-mark" aria-hidden="true">⚡</span>
         <span class="logo-text">TechShop</span>
       </a>
 
-      <!-- Barre de recherche produits -->
+      <!-- Barre de recherche produits (pilule, bouton loupe intégré à droite) -->
       <form class="search-bar" id="search-form" role="search">
         <input
           type="search"
@@ -40,55 +45,82 @@
         <button type="submit" class="search-button" aria-label="Lancer la recherche">🔍</button>
       </form>
 
-      <!-- Liens d'action : panier avec compteur + paramètres (tout à droite) -->
+      <!-- Actions : Paramètres/Devise, Compte (slot injecté par auth.js en tête),
+           Panier avec badge (tout à droite) -->
       <nav class="header-actions">
+        <button type="button" class="settings-button" id="settings-button" aria-label="Ouvrir les paramètres (thème, langue, devise)" title="Paramètres / Devise">
+          <span aria-hidden="true">⚙️</span>
+          <span class="header-action-label">Paramètres</span>
+        </button>
         <button type="button" class="cart-button" id="cart-button" aria-label="Ouvrir le panier">
           <span aria-hidden="true">🛒</span>
           <span class="cart-label">Panier</span>
           <span class="cart-count" id="cart-count">0</span>
         </button>
-        <button type="button" class="settings-button" id="settings-button" aria-label="Ouvrir les paramètres" title="Paramètres">⚙️</button>
       </nav>
     </div>
+
+    <!-- ===== Étage 2 : barre des catégories (juste sous la recherche) ===== -->
+    <nav class="header-categories" aria-label="Catégories de produits">
+      <button type="button" class="category-all-btn" data-category="all">
+        <span aria-hidden="true">☰</span> Toutes les catégories
+      </button>
+      <div class="category-list" id="header-category-list">
+        <button type="button" class="category-link" data-category="accessoires">Accessoires</button>
+        <button type="button" class="category-link" data-category="audio">Audio</button>
+        <button type="button" class="category-link" data-category="ordinateurs">Ordinateurs</button>
+        <button type="button" class="category-link" data-category="périphériques">Périphériques</button>
+        <button type="button" class="category-link" data-category="photo">Photo</button>
+        <button type="button" class="category-link" data-category="téléphones">Téléphones</button>
+        <button type="button" class="category-link" data-category="wearables">Wearables</button>
+      </div>
+
+      <!-- Tri des produits : tout à droite du 2e étage (collé au bord droit
+           lors du défilement horizontal des catégories — voir layout.css) -->
+      <div class="header-sort">
+        <label for="sort-select">Trier par</label>
+        <select id="sort-select" aria-label="Trier les produits">
+          <option value="default">Par défaut</option>
+          <option value="price-asc">Prix croissant</option>
+          <option value="price-desc">Prix décroissant</option>
+          <option value="date-desc">Plus récents</option>
+          <option value="updated-desc">Dernière mise à jour</option>
+        </select>
+      </div>
+    </nav>
   </header>
 
-  <!-- ============================ HERO ============================ -->
-  <section class="hero">
-    <div class="hero-content">
-      <h1>La tech de demain, <em>livrée aujourd'hui</em>.</h1>
-      <p>Audio, accessoires, ordinateurs et plus encore — le meilleur de la high-tech au meilleur prix, avec une livraison express.</p>
-      <a href="#catalogue" class="btn btn-primary" id="hero-cta">Découvrir la boutique</a>
-    </div>
+  <!-- ============================ ACCUEIL BENTO ============================ -->
+  <!-- Remplace l'ancienne bannière .hero : bandeau de promos + cartes collections.
+       Le contenu est rempli dynamiquement par catalog.js (étape 3). -->
+  <section class="home-bento" aria-label="Sélections et promotions TechShop">
+    <!-- Bandeau horizontal de promos (produits en solde, rempli par catalog.js) -->
+    <div class="deals-strip" id="deals-strip" aria-label="Promotions du moment"></div>
+
+    <!-- Grille Bento : une grande carte blanche par collection,
+         chacune avec une sous-grille 2x2 de vignettes (remplies par catalog.js) -->
+    <div class="bento-grid" id="bento-grid" aria-busy="true"></div>
   </section>
 
   <!-- ====================== BARRE DE FILTRES + TRI ====================== -->
   <main class="catalogue">
-    <div class="filters-bar">
-      <!-- Filtres par catégorie : chips générées dynamiquement par app.js
-           depuis les catégories réelles des produits (casse normalisée) -->
-      <div class="filters" id="filters" role="tablist" aria-label="Filtres par catégorie">
-        <button class="chip is-active" data-category="all">Tous</button>
-      </div>
-
-      <!-- Tri par prix (détecté par l'API sur le paramètre ?sort=) -->
-      <div class="sort-wrap">
-        <label for="sort-select">Trier par</label>
-        <select id="sort-select">
-          <option value="price-asc">Prix croissant</option>
-          <option value="price-desc">Prix décroissant</option>
-        </select>
-      </div>
+    <div class="filters-bar" hidden>
+      <!-- Compteur de produits (mis à jour par catalog.js) -->
+      <div id="product-count" class="product-count" aria-live="polite"></div>
     </div>
 
     <!-- Grille produits : remplie dynamiquement par JS -->
-  <div id="product-count" class="product-count"></div>
-
     <div id="products-grid" class="products-grid" aria-busy="true"></div>
   </main>
 
   <!-- ============================ FOOTER ============================ -->
   <footer class="site-footer">
-    <p>© 2026 TechShop — Boutique de démonstration.</p>
+    <div class="footer-inner">
+      <p>© 2026 TechShop — Boutique de démonstration.</p>
+      <nav class="footer-links" aria-label="Liens de bas de page">
+        <a href="support.html">Support client</a>
+      </nav>
+    </div>
   </footer>
 
   <!-- ============ OVERLAY (voile de fond quand le tiroir est ouvert) ============ -->
@@ -163,9 +195,11 @@
     </div>
   </div>
 
-  <!-- Logique front : paramètres partagés, puis chargement produits, panier, filtres, tri, commande -->
+  <!-- Logique front : paramètres partagés, auth client, puis panier (cart.js), puis chargement produits, filtres, tri (catalog.js) -->
   <script src="js/settings.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/catalog.js"></script>
 
 </body>
 </html>

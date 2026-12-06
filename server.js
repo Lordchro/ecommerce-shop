@@ -1,6 +1,11 @@
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+
+// Charge les variables d'environnement depuis le fichier .env à la racine
+// (ADMIN_KEY, PORT…). Ce fichier est ignoré par git (voir .gitignore).
+require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -20,28 +25,780 @@ function writeJson(file, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
 }
 
-// Middleware : protège les routes d'écriture des produits.
-// Le mot de passe admin est envoyé par le front dans le header "x-admin-key".
+// Normalisation des champs « solde » d'un produit :
+// - onSale : booléen (false par défaut)
+// - discountPercent : entier 0-99 (0 par défaut)
+// Si la solde est désactivée ou que le % est invalide, discountPercent retombe à 0.
+function normalizeSaleFields(product) {
+  product.onSale = product.onSale === true;
+  const pct = Math.floor(Number(product.discountPercent) || 0);
+  product.discountPercent =
+    product.onSale && pct > 0 ? Math.min(99, pct) : 0;
+  return product;
+}
+
+// Prix effectif appliqué à la commande : prix soldé si la solde est active,
+// sinon prix normal (cohérent avec le prix affiché côté front).
+function effectivePrice(product) {
+  if (product.onSale && Number(product.discountPercent) > 0) {
+    return (
+      Math.round(product.price * (1 - product.discountPercent / 100) * 100) / 100
+    );
+  }
+  return product.price;
+}
+
+// Horodatage des produits (utilisé par le tri « Date » / « Dernière mise à jour ») :
+// - createdAt : date de création ISO (figée à la première occurrence)
+// - updatedAt : date de dernière mise à jour ISO
+// Les produits existants sans ces champs reçoivent une valeur par défaut
+// (epoch Unix) de façon paresseuse à la première lecture, puis le fichier
+// est réécrit une seule fois pour persister la migration.
+const LEGACY_TIMESTAMP = new Date(0).toISOString();
+
+function ensureTimestamps(products) {
+  let migrated = false;
+  for (const p of products) {
+    if (!p.createdAt) {
+      p.createdAt = LEGACY_TIMESTAMP;
+      migrated = true;
+    }
+    if (!p.updatedAt) {
+      p.updatedAt = p.createdAt;
+      migrated = true;
+    }
+  }
+  return migrated;
+}
+
+// Lecture des produits avec garantie d'horodatage + persistance de la migration.
+function readProductsWithTimestamps() {
+  const products = readJson(PRODUCTS_FILE);
+  if (ensureTimestamps(products)) {
+    writeJson(PRODUCTS_FILE, products);
+  }
+  return products;
+}
+
+// Comparaison en temps constant (évite les attaques temporelles sur la clé).
+function safeCompare(a, b) {
+  const bufA = Buffer.from(String(a), 'utf8');
+  const bufB = Buffer.from(String(b), 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+// Middleware : protège les routes d'écriture des produits (POST/PUT/DELETE).
+// 1) Session Bearer : Super Admin (tous droits) ou compte avec la permission
+//    « products » (attribuée par le Super Admin depuis l'onglet Équipe & Accès).
+// 2) Repli (compat) : clé admin envoyée par le front dans le header
+//    "x-admin-key", comparée à process.env.ADMIN_KEY (fichier .env).
 function requireAdmin(req, res, next) {
-  const expectedKey = process.env.ADMIN_KEY || 'mon-mot-de-passe-admin';
-  if (req.headers['x-admin-key'] !== expectedKey) {
+  const session = getSession(req);
+  if (
+    session &&
+    (session.role === 'superadmin' ||
+      (Array.isArray(session.permissions) &&
+        session.permissions.includes('products')))
+  ) {
+    req.session = session;
+    return next();
+  }
+
+  const expectedKey = process.env.ADMIN_KEY;
+  if (!expectedKey) {
+    return res
+      .status(500)
+      .json({ error: 'ADMIN_KEY non configurée côté serveur (fichier .env).' });
+  }
+  const providedKey = req.headers['x-admin-key'];
+  if (!providedKey || !safeCompare(providedKey, expectedKey)) {
     return res.status(401).json({ error: 'Accès admin refusé.' });
   }
   next();
 }
 
+// GET /api/admin/verify — permet au front de vérifier la clé saisie sur
+// l'écran de connexion (200 si valide, 401 sinon) sans rien écrire.
+app.get('/api/admin/verify', requireAdmin, (req, res) => {
+  res.json({ ok: true });
+});
+
+// ---------- Gestion multi-comptes administrateurs (hiérarchisée) ----------
+// Comptes stockés dans data/admins.json :
+// { id, username, passwordHash: "salt:hash" (scrypt), role, permissions, active }
+// Le Super Admin principal reste défini via ADMIN_KEY dans le fichier .env
+// et possède toutes les permissions par défaut.
+const ADMINS_FILE = path.join(DATA_DIR, 'admins.json');
+const VALID_ROLES = ['superadmin', 'admin', 'support'];
+const VALID_PERMISSIONS = ['products', 'sales', 'support'];
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // durée de vie d'une session : 8 h
+
+// Sessions en mémoire : token -> { accountId, role, permissions, expiresAt }
+const sessions = new Map();
+
+function ensureAdminsFile() {
+  if (!fs.existsSync(ADMINS_FILE)) {
+    writeJson(ADMINS_FILE, []);
+  }
+}
+
+function readAdmins() {
+  try {
+    return readJson(ADMINS_FILE);
+  } catch (err) {
+    return [];
+  }
+}
+
+// Hachage scrypt avec sel aléatoire → « selHex:hashHex »
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  const parts = String(stored || '').split(':');
+  if (parts.length !== 2) return false;
+  const candidate = crypto.scryptSync(String(password), parts[0], 64);
+  const expected = Buffer.from(parts[1], 'hex');
+  if (candidate.length !== expected.length) return false;
+  return crypto.timingSafeEqual(candidate, expected);
+}
+
+// Retire le hash de mot de passe avant de renvoyer un compte au front.
+function sanitizeAdmin(admin) {
+  const { passwordHash, ...safe } = admin;
+  return safe;
+}
+
+function createSession(account) {
+  const token = crypto.randomBytes(32).toString('hex');
+  sessions.set(token, {
+    accountId: account.id ?? 'superadmin',
+    role: account.role,
+    permissions: account.permissions || [],
+    expiresAt: Date.now() + SESSION_TTL_MS,
+  });
+  return token;
+}
+
+// Récupère la session valide à partir du header « Authorization: Bearer <token> ».
+function getSession(req) {
+  const header = req.headers['authorization'] || '';
+  if (!header.startsWith('Bearer ')) return null;
+  const token = header.slice(7);
+  const session = sessions.get(token);
+  if (!session) return null;
+  if (Date.now() > session.expiresAt) {
+    sessions.delete(token);
+    return null;
+  }
+  return session;
+}
+// POST /api/admin/login — connexion par identifiants (petits comptes)
+// ou par clé Super Admin (ADMIN_KEY du fichier .env).
+// Réponse : { token, role, permissions, username }
+app.post('/api/admin/login', (req, res) => {
+  try {
+    const { username, password, adminKey } = req.body || {};
+
+    // 1) Super Admin : la clé ADMIN_KEY confère tous les droits.
+    const expectedKey = process.env.ADMIN_KEY;
+    if (adminKey && expectedKey && safeCompare(adminKey, expectedKey)) {
+      const permissions = [...VALID_PERMISSIONS];
+      const token = createSession({
+        id: 'superadmin',
+        role: 'superadmin',
+        permissions,
+      });
+      return res.json({
+        token,
+        role: 'superadmin',
+        permissions,
+        username: 'superadmin',
+      });
+    }
+
+    // 2) Petits comptes : username + password (comparés au hash scrypt).
+    if (!username || !password) {
+      return res.status(400).json({
+        error: 'Identifiants requis : username/password ou adminKey.',
+      });
+    }
+    ensureAdminsFile();
+    const account = readAdmins().find((a) => a.username === username);
+    if (
+      !account ||
+      !account.active ||
+      !verifyPassword(password, account.passwordHash)
+    ) {
+      return res
+        .status(401)
+        .json({ error: 'Identifiants invalides ou compte désactivé.' });
+    }
+
+    const token = createSession(account);
+    res.json({
+      token,
+      role: account.role,
+      permissions: account.permissions,
+      username: account.username,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Erreur lors de la connexion.' });
+  }
+});
+
+// Middleware : vérifie le token de session (Bearer) et l'attache à req.session.
+function requireAuth(req, res, next) {
+  const session = getSession(req);
+  if (!session) {
+    return res.status(401).json({ error: 'Session invalide ou expirée.' });
+  }
+  req.session = session;
+  next();
+}
+
+// Middleware : réservé au Super Admin (session superadmin ou clé x-admin-key).
+function requireSuperAdmin(req, res, next) {
+  const session = getSession(req);
+  if (session && session.role === 'superadmin') {
+    req.session = session;
+    return next();
+  }
+  // Repli : clé Super Admin envoyée directement dans le header.
+  const expectedKey = process.env.ADMIN_KEY;
+  const providedKey = req.headers['x-admin-key'];
+  if (expectedKey && providedKey && safeCompare(providedKey, expectedKey)) {
+    req.session = {
+      accountId: 'superadmin',
+      role: 'superadmin',
+      permissions: [...VALID_PERMISSIONS],
+    };
+    return next();
+  }
+  return res.status(403).json({ error: 'Réservé au Super Admin.' });
+}
+
+// Middleware : fabrique un garde qui vérifie la permission requise pour la route.
+// Le Super Admin passe toujours ; les autres comptes doivent avoir la permission.
+function requirePermission(permission) {
+  return (req, res, next) => {
+    const session = getSession(req);
+    if (!session) {
+      return res.status(401).json({ error: 'Session invalide ou expirée.' });
+    }
+    if (
+      session.role === 'superadmin' ||
+      (Array.isArray(session.permissions) &&
+        session.permissions.includes(permission))
+    ) {
+      req.session = session;
+      return next();
+    }
+    return res
+      .status(403)
+      .json({ error: `Permission « ${permission} » requise.` });
+  };
+}
+// GET /api/admin/users — liste des comptes (sans les hashes) — Super Admin.
+app.get('/api/admin/users', requireSuperAdmin, (req, res) => {
+  try {
+    ensureAdminsFile();
+    res.json(readAdmins().map(sanitizeAdmin));
+  } catch (err) {
+    res.status(500).json({ error: 'Impossible de lire les comptes.' });
+  }
+});
+
+// POST /api/admin/users — crée un petit compte avec ses permissions — Super Admin.
+app.post('/api/admin/users', requireSuperAdmin, (req, res) => {
+  try {
+    const { username, password, permissions, role } = req.body || {};
+    if (!username || !password) {
+      return res
+        .status(400)
+        .json({ error: 'Champs requis : username et password.' });
+    }
+    if (String(password).length < 6) {
+      return res
+        .status(400)
+        .json({ error: 'Le mot de passe doit contenir au moins 6 caractères.' });
+    }
+    const perms = sanitizePermissions(permissions) || [];
+    const accountRole = role === 'support' ? 'support' : 'admin';
+
+    ensureAdminsFile();
+    const admins = readAdmins();
+    if (admins.some((a) => a.username === username)) {
+      return res
+        .status(409)
+        .json({ error: "Ce nom d'utilisateur existe déjà." });
+    }
+
+    const account = {
+      id: admins.length > 0 ? Math.max(...admins.map((a) => a.id)) + 1 : 1,
+      username,
+      passwordHash: hashPassword(password),
+      role: accountRole,
+      permissions: perms,
+      active: true,
+      createdAt: new Date().toISOString(),
+    };
+    admins.push(account);
+    writeJson(ADMINS_FILE, admins);
+    res.status(201).json(sanitizeAdmin(account));
+  } catch (err) {
+    res.status(500).json({ error: "Erreur lors de la création du compte." });
+  }
+});
+
+// PUT /api/admin/users/:id — modifie permissions / statut actif / mot de passe — Super Admin.
+app.put('/api/admin/users/:id', requireSuperAdmin, (req, res) => {
+  try {
+    const admins = readAdmins();
+    const account = admins.find((a) => a.id === Number(req.params.id));
+    if (!account) return res.status(404).json({ error: 'Compte introuvable.' });
+
+    const { permissions, active, password, role } = req.body || {};
+
+    if (permissions !== undefined) {
+      const perms = sanitizePermissions(permissions);
+      if (perms === null) {
+        return res
+          .status(400)
+          .json({ error: 'permissions doit être un tableau de chaînes.' });
+      }
+      account.permissions = perms;
+    }
+    if (active !== undefined) {
+      if (typeof active !== 'boolean') {
+        return res
+          .status(400)
+          .json({ error: 'Le champ active doit être un booléen.' });
+      }
+      account.active = active;
+    }
+    if (role !== undefined && ['admin', 'support'].includes(role)) {
+      account.role = role;
+    }
+    if (password !== undefined) {
+      if (String(password).length < 6) {
+        return res
+          .status(400)
+          .json({ error: 'Le mot de passe doit contenir au moins 6 caractères.' });
+      }
+      account.passwordHash = hashPassword(password);
+    }
+
+    writeJson(ADMINS_FILE, admins);
+    res.json(sanitizeAdmin(account));
+  } catch (err) {
+    res
+      .status(500)
+      .json({ error: 'Erreur lors de la modification du compte.' });
+  }
+});
+
+// DELETE /api/admin/users/:id — supprime un compte — Super Admin.
+app.delete('/api/admin/users/:id', requireSuperAdmin, (req, res) => {
+  try {
+    const admins = readAdmins();
+    const index = admins.findIndex((a) => a.id === Number(req.params.id));
+    if (index === -1) return res.status(404).json({ error: 'Compte introuvable.' });
+
+    admins.splice(index, 1);
+    writeJson(ADMINS_FILE, admins);
+    res.json({ message: 'Compte supprimé.' });
+  } catch (err) {
+    res
+      .status(500)
+      .json({ error: 'Erreur lors de la suppression du compte.' });
+  }
+});
+// Normalise une liste de permissions fournie par le client
+// (garde uniquement les valeurs connues, sans doublon).
+function sanitizePermissions(list) {
+  if (!Array.isArray(list)) return null;
+  return [...new Set(list.filter((p) => VALID_PERMISSIONS.includes(p)))];
+}
+
+// ---------- Support client (tickets) ----------
+// Tickets stockés dans data/tickets.json :
+// { id, name, email, subject, message, status, reply, internalNote, createdAt, updatedAt }
+const TICKETS_FILE = path.join(DATA_DIR, 'tickets.json');
+const TICKET_STATUSES = ['nouveau', 'en_cours', 'résolu'];
+
+function ensureTicketsFile() {
+  if (!fs.existsSync(TICKETS_FILE)) {
+    writeJson(TICKETS_FILE, []);
+  }
+}
+
+function readTickets() {
+  try {
+    return readJson(TICKETS_FILE);
+  } catch (err) {
+    return [];
+  }
+}
+
+// Validation basique d'une adresse e-mail (format simple, suffisant ici).
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || ''));
+}
+
+// POST /api/support/tickets — route PUBLIQUE : un client crée un ticket.
+// Champs requis : name, email, subject, message. Statut initial : 'nouveau'.
+app.post('/api/support/tickets', (req, res) => {
+  try {
+    const { name, email, subject, message } = req.body || {};
+    if (!name || !subject || !message || !isValidEmail(email)) {
+      return res.status(400).json({
+        error:
+          'Champs requis : name, email valide, subject et message.',
+      });
+    }
+
+    ensureTicketsFile();
+    const tickets = readTickets();
+    const ticket = {
+      id: Date.now(),
+      name: String(name).trim(),
+      email: String(email).trim(),
+      subject: String(subject).trim(),
+      message: String(message).trim(),
+      status: 'nouveau',
+      reply: '',
+      internalNote: '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    tickets.push(ticket);
+    writeJson(TICKETS_FILE, tickets);
+    res.status(201).json(ticket);
+  } catch (err) {
+    res
+      .status(500)
+      .json({ error: "Erreur lors de l'ouverture du ticket." });
+  }
+});
+
+// GET /api/support/tickets — liste des tickets — permission 'support'.
+app.get('/api/support/tickets', requirePermission('support'), (req, res) => {
+  try {
+    ensureTicketsFile();
+    res.json(readTickets());
+  } catch (err) {
+    res.status(500).json({ error: 'Impossible de lire les tickets.' });
+  }
+});
+
+// PUT /api/support/tickets/:id — met à jour un ticket — permission 'support'.
+// Champs modifiables : status ('nouveau'|'en_cours'|'résolu'),
+// reply (réponse envoyée au client) et internalNote (note interne).
+app.put('/api/support/tickets/:id', requirePermission('support'), (req, res) => {
+  try {
+    const tickets = readTickets();
+    const ticket = tickets.find((t) => t.id === Number(req.params.id));
+    if (!ticket) return res.status(404).json({ error: 'Ticket introuvable.' });
+
+    const { status, reply, internalNote } = req.body || {};
+
+    if (status !== undefined) {
+      if (!TICKET_STATUSES.includes(status)) {
+        return res.status(400).json({
+          error: `Statut invalide. Valeurs possibles : ${TICKET_STATUSES.join(', ')}.`,
+        });
+      }
+      ticket.status = status;
+    }
+    if (reply !== undefined) {
+      if (typeof reply !== 'string') {
+        return res
+          .status(400)
+          .json({ error: 'Le champ reply doit être une chaîne.' });
+      }
+      ticket.reply = reply;
+    }
+    if (internalNote !== undefined) {
+      if (typeof internalNote !== 'string') {
+        return res
+          .status(400)
+          .json({ error: 'Le champ internalNote doit être une chaîne.' });
+      }
+      ticket.internalNote = internalNote;
+    }
+
+    ticket.updatedAt = new Date().toISOString();
+    writeJson(TICKETS_FILE, tickets);
+    res.json(ticket);
+  } catch (err) {
+    res
+      .status(500)
+      .json({ error: 'Erreur lors de la mise à jour du ticket.' });
+  }
+});
+
+// ---------- Authentification client ----------
+// Clients stockés dans data/users.json :
+// { id, email, name, provider ('email'|'google'|'apple'), passwordHash?, pendingCode?, codeExpiresAt?, createdAt }
+// Sessions client en mémoire (indépendantes des sessions admin) :
+// token -> { userId, expiresAt }
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
+const CLIENT_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // durée de vie : 7 jours
+const QUICK_CODE_TTL_MS = 10 * 60 * 1000; // validité d'un code rapide : 10 min
+const clientSessions = new Map();
+
+function ensureUsersFile() {
+  if (!fs.existsSync(USERS_FILE)) {
+    writeJson(USERS_FILE, []);
+  }
+}
+
+function readUsers() {
+  try {
+    return readJson(USERS_FILE);
+  } catch (err) {
+    return [];
+  }
+}
+
+function nextUserId(users) {
+  return users.length > 0 ? Math.max(...users.map((u) => u.id)) + 1 : 1;
+}
+
+// Retire les champs sensibles avant d'envoyer un client au front.
+function sanitizeUser(user) {
+  const { passwordHash, pendingCode, codeExpiresAt, ...safe } = user;
+  return safe;
+}
+
+function createClientSession(user) {
+  const token = crypto.randomBytes(32).toString('hex');
+  clientSessions.set(token, {
+    userId: user.id,
+    expiresAt: Date.now() + CLIENT_SESSION_TTL_MS,
+  });
+  return token;
+}
+
+// Récupère le client authentifié à partir du header « Authorization: Bearer <token> ».
+function getClient(req) {
+  const header = req.headers['authorization'] || '';
+  if (!header.startsWith('Bearer ')) return null;
+  const token = header.slice(7);
+  const session = clientSessions.get(token);
+  if (!session) return null;
+  if (Date.now() > session.expiresAt) {
+    clientSessions.delete(token);
+    return null;
+  }
+  return readUsers().find((u) => u.id === session.userId) || null;
+}
+
+// POST /api/auth/request-code — « lien rapide » par e-mail : génère un code à
+// 6 chiffres et le renvoie (mode démo — en production, il serait envoyé par
+// e-mail via un service de messagerie ; le champ codeWouldBeEmailed vaut false
+// tant qu'on est en démo).
+app.post('/api/auth/request-code', (req, res) => {
+  try {
+    const { email } = req.body || {};
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ error: 'Adresse e-mail invalide.' });
+    }
+    ensureUsersFile();
+    const users = readUsers();
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const user = users.find((u) => u.email === normalizedEmail);
+    if (!user) {
+      return res
+        .status(404)
+        .json({ error: 'Aucun compte pour cet e-mail. Connectez-vous d’abord.' });
+    }
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    user.pendingCode = code;
+    user.codeExpiresAt = Date.now() + QUICK_CODE_TTL_MS;
+    writeJson(USERS_FILE, users);
+    // Mode démo : le code est renvoyé directement (et affiché côté serveur).
+    console.log(`[auth] Code de connexion pour ${normalizedEmail} : ${code}`);
+    res.json({ message: 'Code envoyé.', code, codeWouldBeEmailed: false });
+  } catch (err) {
+    res.status(500).json({ error: 'Erreur lors de l’envoi du code.' });
+  }
+});
+
+// POST /api/auth/login — connexion / inscription rapide par e-mail.
+// Modes acceptés :
+//  - { email, password } : mot de passe (obligatoire si le compte en a un) ;
+//  - { email, code }     : code rapide obtenu via /api/auth/request-code ;
+//  - { email } seul      : si le compte existe sans mot de passe (créé via
+//    OAuth), connexion directe ; sinon inscription rapide (mot de passe
+//    optionnel, min. 6 caractères s'il est fourni).
+// Réponse : { token, user: { id, email, name, provider, createdAt } }
+app.post('/api/auth/login', (req, res) => {
+  try {
+    const { email, name, password, code } = req.body || {};
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ error: 'Adresse e-mail invalide.' });
+    }
+    const normalizedEmail = String(email).trim().toLowerCase();
+
+    ensureUsersFile();
+    const users = readUsers();
+    let user = users.find((u) => u.email === normalizedEmail);
+
+    // 1) Code rapide : doit correspondre au code en attente et non expiré.
+    if (code) {
+      if (
+        !user ||
+        !user.pendingCode ||
+        Date.now() > (user.codeExpiresAt || 0) ||
+        !safeCompare(String(code), user.pendingCode)
+      ) {
+        return res.status(401).json({ error: 'Code invalide ou expiré.' });
+      }
+      delete user.pendingCode;
+      delete user.codeExpiresAt;
+    } else if (user && user.passwordHash) {
+      // 2) Compte avec mot de passe : vérification obligatoire.
+      if (!password || !verifyPassword(password, user.passwordHash)) {
+        return res.status(401).json({ error: 'Mot de passe incorrect.' });
+      }
+    } else if (!user && !password) {
+      return res.status(400).json({
+        error:
+          'Nouveau compte : mot de passe requis (ou utilisez un code rapide).',
+      });
+    }
+    // else : compte existant sans mot de passe (OAuth) → connexion directe,
+    // ou inscription rapide avec mot de passe fourni.
+
+    // Inscription rapide si le client n’existe pas encore.
+    if (!user) {
+      user = {
+        id: nextUserId(users),
+        email: normalizedEmail,
+        name: String(name || '').trim() || normalizedEmail.split('@')[0],
+        provider: 'email',
+        createdAt: new Date().toISOString(),
+      };
+      if (password) {
+        if (String(password).length < 6) {
+          return res.status(400).json({
+            error: 'Le mot de passe doit contenir au moins 6 caractères.',
+          });
+        }
+        user.passwordHash = hashPassword(password);
+      }
+      users.push(user);
+    } else if (name && name !== user.name) {
+      user.name = String(name).trim();
+    }
+
+    writeJson(USERS_FILE, users);
+    const token = createClientSession(user);
+    res.json({ token, user: sanitizeUser(user) });
+  } catch (err) {
+    res.status(500).json({ error: 'Erreur lors de la connexion.' });
+  }
+});
+
+// POST /api/auth/oauth — connexion Google / Apple.
+// Mode démo (local) : { provider: 'google'|'apple', email, name } suffit ;
+// le compte est créé/simulé sans appel externe.
+// Préparation production : si GOOGLE_CLIENT_ID / APPLE_CLIENT_ID sont définis
+// dans .env et qu’un idToken est fourni, le vérifier auprès de Google
+// (https://oauth2.googleapis.com/tokeninfo?id_token=...) / Apple avant de
+// créer la session (TODO : brancher les vraies clés plus tard).
+const OAUTH_PROVIDERS = ['google', 'apple'];
+
+app.post('/api/auth/oauth', (req, res) => {
+  try {
+    const { provider, email, name, idToken } = req.body || {};
+    if (!OAUTH_PROVIDERS.includes(provider)) {
+      return res
+        .status(400)
+        .json({ error: 'Fournisseur invalide. Utilisez google ou apple.' });
+    }
+
+    // Mode réel (préparé) : vérification de l’idToken côté fournisseur.
+    const hasRealKeys =
+      (provider === 'google' && process.env.GOOGLE_CLIENT_ID) ||
+      (provider === 'apple' && process.env.APPLE_CLIENT_ID);
+    if (hasRealKeys) {
+      if (!idToken) {
+        return res.status(400).json({
+          error: 'idToken requis pour la connexion OAuth réelle.',
+        });
+      }
+      // TODO : vérifier l’idToken (signature + audience) avant la suite.
+    }
+
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ error: 'Adresse e-mail invalide.' });
+    }
+    const normalizedEmail = String(email).trim().toLowerCase();
+
+    ensureUsersFile();
+    const users = readUsers();
+    let user = users.find((u) => u.email === normalizedEmail);
+    if (!user) {
+      user = {
+        id: nextUserId(users),
+        email: normalizedEmail,
+        name: String(name || '').trim() || normalizedEmail.split('@')[0],
+        provider,
+        createdAt: new Date().toISOString(),
+      };
+      users.push(user);
+      writeJson(USERS_FILE, users);
+    }
+
+    const token = createClientSession(user);
+    res.json({ token, user: sanitizeUser(user) });
+  } catch (err) {
+    res.status(500).json({ error: 'Erreur lors de la connexion OAuth.' });
+  }
+});
+
+// GET /api/auth/me — renvoie le client connecté à partir du token Bearer.
+app.get('/api/auth/me', (req, res) => {
+  const user = getClient(req);
+  if (!user) {
+    return res
+      .status(401)
+      .json({ error: 'Session client invalide ou expirée.' });
+  }
+  res.json({ user: sanitizeUser(user) });
+});
+
+// POST /api/auth/logout — invalide la session client courante.
+app.post('/api/auth/logout', (req, res) => {
+  const header = req.headers['authorization'] || '';
+  if (header.startsWith('Bearer ')) {
+    clientSessions.delete(header.slice(7));
+  }
+  res.json({ message: 'Déconnecté.' });
+});
+
 // GET /api/products (optionnel: ?category=Audio)
 app.get('/api/products', (req, res) => {
   try {
-    const products = readJson(PRODUCTS_FILE);
+    const products = readProductsWithTimestamps();
     const { category } = req.query;
     if (category) {
-      const filtered = products.filter(
-        (p) => p.category.toLowerCase() === String(category).toLowerCase()
-      );
+      const filtered = products
+        .filter(
+          (p) => p.category.toLowerCase() === String(category).toLowerCase()
+        )
+        .map(normalizeSaleFields);
       return res.json(filtered);
     }
-    res.json(products);
+    res.json(products.map(normalizeSaleFields));
   } catch (err) {
     res.status(500).json({ error: "Impossible de lire les produits." });
   }
@@ -50,10 +807,10 @@ app.get('/api/products', (req, res) => {
 // GET /api/products/:id
 app.get('/api/products/:id', (req, res) => {
   try {
-    const products = readJson(PRODUCTS_FILE);
+    const products = readProductsWithTimestamps();
     const product = products.find((p) => p.id === Number(req.params.id));
     if (!product) return res.status(404).json({ error: 'Produit introuvable.' });
-    res.json(product);
+    res.json(normalizeSaleFields(product));
   } catch (err) {
     res.status(500).json({ error: "Impossible de lire le produit." });
   }
@@ -75,10 +832,11 @@ app.post('/api/products', requireAdmin, (req, res) => {
       });
     }
 
-    const products = readJson(PRODUCTS_FILE);
+    const products = readProductsWithTimestamps();
     const newId =
       products.length > 0 ? Math.max(...products.map((p) => p.id)) + 1 : 1;
 
+    const now = new Date().toISOString();
     const product = {
       id: newId,
       name,
@@ -89,6 +847,10 @@ app.post('/api/products', requireAdmin, (req, res) => {
         'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&w=600&q=80',
       description: description || '',
       stock: Math.max(0, Math.floor(Number(stock) || 0)),
+      onSale: false,
+      discountPercent: 0,
+      createdAt: now,
+      updatedAt: now,
     };
 
     products.push(product);
@@ -102,11 +864,12 @@ app.post('/api/products', requireAdmin, (req, res) => {
 // PUT /api/products/:id (modifie un produit — réservé à l'admin)
 app.put('/api/products/:id', requireAdmin, (req, res) => {
   try {
-    const products = readJson(PRODUCTS_FILE);
+    const products = readProductsWithTimestamps();
     const product = products.find((p) => p.id === Number(req.params.id));
     if (!product) return res.status(404).json({ error: 'Produit introuvable.' });
 
-    const { name, category, price, image, description, stock } = req.body || {};
+    const { name, category, price, image, description, stock, onSale, discountPercent } =
+      req.body || {};
 
     // Champs optionnels : on ne met à jour que ceux fournis,
     // mais si un price est envoyé il doit rester valide.
@@ -124,6 +887,32 @@ app.put('/api/products/:id', requireAdmin, (req, res) => {
     if (stock !== undefined) {
       product.stock = Math.max(0, Math.floor(Number(stock) || 0));
     }
+
+    // Champs « solde » : onSale (booléen) et discountPercent (entier 0-99).
+    if (onSale !== undefined) {
+      if (typeof onSale !== 'boolean') {
+        return res
+          .status(400)
+          .json({ error: 'Le champ onSale doit être un booléen.' });
+      }
+      product.onSale = onSale;
+    }
+    if (discountPercent !== undefined) {
+      const pct = Number(discountPercent);
+      if (!Number.isInteger(pct) || pct < 0 || pct > 99) {
+        return res
+          .status(400)
+          .json({ error: 'discountPercent doit être un entier entre 0 et 99.' });
+      }
+      product.discountPercent = pct;
+    }
+    // Cohérence : pas de % de réduction si la solde est désactivée.
+    if (!product.onSale) {
+      product.discountPercent = 0;
+    }
+
+    // Horodatage : toute modification du produit rafraîchit updatedAt.
+    product.updatedAt = new Date().toISOString();
 
     writeJson(PRODUCTS_FILE, products);
     res.json(product);
@@ -185,7 +974,7 @@ app.post('/api/orders', (req, res) => {
       orderItems.push({
         id: product.id,
         name: product.name,
-        price: product.price,
+        price: effectivePrice(product), // prix soldé si solde active
         quantity,
       });
     }
@@ -194,6 +983,8 @@ app.post('/api/orders', (req, res) => {
     for (const item of orderItems) {
       const product = products.find((p) => p.id === item.id);
       product.stock -= item.quantity;
+      // Toute modification du stock rafraîchit updatedAt (tri « Dernière mise à jour »).
+      product.updatedAt = new Date().toISOString();
     }
     writeJson(PRODUCTS_FILE, products);
 
@@ -220,6 +1011,12 @@ app.post('/api/orders', (req, res) => {
     res.status(500).json({ error: 'Erreur lors de la création de la commande.' });
   }
 });
+
+if (process.env.DEBUG_ROUTES) {
+  app._router.stack.forEach((r) => {
+    if (r.route) console.log('ROUTE', r.route.path);
+  });
+}
 
 app.listen(PORT, () => {
   console.log(`Serveur TechShop démarré sur http://localhost:${PORT}`);

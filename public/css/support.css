@@ -1,0 +1,96 @@
+/* ==========================================================================
+   TechShop — support.css
+   Styles spécifiques à support.html : mise en page de la page « Support
+   client » (intro, carte formulaire, confirmation, liens footer).
+   Charger APRÈS base.css et layout.css (réutilise .btn, .form-field…).
+   ========================================================================== */
+
+/* ----------------------------- Header de la page ----------------------------- */
+/* La grille .header-inner (logo · recherche · actions) est resserrée à
+   2 zones car support.html n'a pas de barre de recherche. */
+.support-header .header-inner { grid-template-columns: 1fr auto; }
+
+/* ----------------------------- Mise en page ----------------------------- */
+.support-page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 40px 20px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.support-intro h1 {
+  font-size: 1.7rem;
+  letter-spacing: -.02em;
+  margin-bottom: 6px;
+}
+.support-subtitle {
+  color: var(--color-muted);
+  font-size: .95rem;
+}
+
+/* Carte blanche contenant le formulaire (même rendu que .modal-box) */
+.support-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  padding: 24px;
+}
+
+.support-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ------------------------ Messages d'état du formulaire ------------------------ */
+/* Erreur globale (serveur injoignable, validation refusée, etc.) */
+.support-error {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-size: .88rem;
+  font-weight: 600;
+}
+
+/* Confirmation visuelle après envoi réussi (même codes couleur que checkout) */
+.support-success {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--color-success-soft);
+  color: var(--color-success);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: .92rem;
+}
+.support-success p { margin-top: 4px; }
+.support-success-icon { font-size: 1.3rem; line-height: 1.2; }
+.support-success strong { font-size: 1rem; }
+
+/* ----------------------------- Liens du footer ----------------------------- */
+.footer-links {
+  display: flex;
+  gap: 16px;
+}
+.footer-links a {
+  font-weight: 600;
+  color: var(--color-primary);
+  transition: color var(--transition);
+}
+.footer-links a:hover { color: var(--color-primary-dark); }
+.footer-links a[aria-current="page"] { color: var(--color-text); }
+
+/* ----------------------------- Responsive ----------------------------- */
+@media (max-width: 720px) {
+  .support-page { padding: 24px 12px 48px; }
+  .support-card { padding: 18px 16px; }
+}
+
+/* ============================ MODE SOMBRE (overrides support) ============================ */
+[data-theme="dark"] .support-card { box-shadow: none; }

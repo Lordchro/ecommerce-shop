@@ -1,1 +1,42 @@
-[]
+[
+  {
+    "id": 1796523251785,
+    "customer": {
+      "name": "TAKOUBO ROMARIC",
+      "email": "romarictakoubo7@gmail.com",
+      "address": "Max-Planck-Str.\n1"
+    },
+    "items": [
+      {
+        "id": 3,
+        "name": "Casque Audio Wireless Pro",
+        "price": 349.9,
+        "quantity": 1
+      },
+      {
+        "id": 10,
+        "name": "manette ps5 ",
+        "price": 50,
+        "quantity": 1
+      }
+    ],
+    "total": 399.9,
+    "status": "confirmed",
+    "createdAt": "2026-12-06T02:14:11.785Z"
+  },
+  {
+    "id": 1796586572690,
+    "customer": null,
+    "items": [
+      {
+        "id": 1,
+        "name": "Laptop Pro 14\"",
+        "price": 1274.99,
+        "quantity": 1
+      }
+    ],
+    "total": 1274.99,
+    "status": "confirmed",
+    "createdAt": "2026-12-06T19:49:32.690Z"
+  }
+]

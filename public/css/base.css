@@ -1,0 +1,117 @@
+/* ==========================================================================
+   TechShop — base.css
+   Variables CSS (:root + mode sombre), reset, typographie,
+   boutons et inputs globaux. À charger en PREMIER.
+   ========================================================================== */
+
+/* ----------------------------- Variables globales ----------------------------- */
+:root {
+  --color-bg: #f8fafc;        /* Fond gris très clair */
+  --color-surface: #ffffff;   /* Cartes blanches */
+  --color-text: #0f172a;      /* Texte sombre */
+  --color-muted: #64748b;     /* Texte secondaire */
+  --color-primary: #2563eb;   /* Bleu électrique */
+  --color-primary-dark: #1d4ed8;
+  --color-primary-soft: #eff6ff;
+  --color-accent: #3b82f6;    /* Accent bleu clair */
+  --color-success: #16a34a;
+  --color-success-soft: #dcfce7;
+  --color-warning: #d97706;
+  --color-warning-soft: #fef3c7;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fee2e2;
+  --color-border: #e2e8f0;    /* Bordures subtiles */
+
+  --radius-sm: 8px;           /* Boutons / inputs */
+  --radius-md: 12px;          /* Cartes */
+  --radius-lg: 16px;
+  --radius-pill: 9999px;      /* Pilules (chips, badges) */
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, .05);
+  --shadow-md: 0 8px 24px -6px rgba(15, 23, 42, .12);
+  --shadow-lg: 0 24px 48px -12px rgba(15, 23, 42, .22);
+
+  --header-height: 72px;      /* Compensée par les padding/margin */
+  --drawer-width: min(400px, 92vw);
+
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --transition: 200ms ease;
+}
+
+/* ----------------------------- Base & reset ----------------------------- */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-sans);
+  background: var(--color-bg);
+  color: var(--color-text);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  /* Le contenu ne doit pas passer sous le header fixe */
+  padding-top: var(--header-height);
+}
+img { display: block; max-width: 100%; }
+button { font: inherit; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+main { scroll-margin-top: calc(var(--header-height) + 16px); }
+
+/* L'attribut hidden doit primer sur les display des composants (.btn…) */
+[hidden] { display: none !important; }
+
+/* ============================ Boutons génériques ============================ */
+/* Les pages et le JS utilisent la notation `.btn-primary` / `.btn-ghost` */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);   /* 8px pour les boutons */
+  padding: 12px 24px;
+  font-weight: 600;
+  transition: background var(--transition), transform var(--transition), box-shadow var(--transition);
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+.btn-primary { background: var(--color-primary); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--color-primary-dark); box-shadow: var(--shadow-md); }
+.btn-primary:disabled { background: var(--color-border); color: var(--color-muted); cursor: not-allowed; }
+.btn-ghost { background: var(--color-surface); border-color: var(--color-border); color: var(--color-text); }
+.btn-ghost:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.btn-block { width: 100%; }
+.btn-sm { padding: 8px 14px; font-size: .85rem; }
+
+/* Messages d'erreur de formulaire (checkout) */
+.field-error {
+  display: block;
+  min-height: 1em;
+  font-size: .75rem;
+  color: var(--color-danger);
+}
+
+/* Respect de la préférence de mouvement réduit */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ============================ MODE SOMBRE (variables) ============================ */
+/* Activé par js/settings.js via l'attribut data-theme="dark" sur <html>.
+   Les overrides sombres spécifiques aux composants restent dans
+   layout.css / shop.css, à la fin de chacun, pour préserver la cascade. */
+[data-theme="dark"] {
+  --color-bg: #0f172a;
+  --color-surface: #1e293b;
+  --color-text: #e2e8f0;
+  --color-muted: #94a3b8;
+  --color-primary: #3b82f6;
+  --color-primary-dark: #2563eb;
+  --color-primary-soft: #1e3a5f;
+  --color-accent: #60a5fa;
+  --color-success: #4ade80;
+  --color-success-soft: #14352a;
+  --color-warning: #fbbf24;
+  --color-warning-soft: #3a2c14;
+  --color-danger: #f87171;
+  --color-danger-soft: #411d1e;
+  --color-border: #334155;
+}

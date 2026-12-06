@@ -63,7 +63,7 @@
     return settings;
   }
 
-  // API publique utilisée notamment par app.js / product.js (devise)
+  // API publique utilisée notamment par catalog.js / product.js (devise)
   window.SettingsStore = { load: load, save: save, get: load, update: update };
 
   /* ---------- Thème ---------- */
@@ -214,6 +214,7 @@
           <section class="settings-section">
             <h4>📄 Informations légales</h4>
             <div class="settings-links">
+              <a href="support.html">🎧 Support client</a>
               <a href="#" data-legal="Politique de confidentialité">Confidentialité</a>
               <a href="#" data-legal="Conditions d'utilisation">Conditions d'utilisation</a>
             </div>
@@ -480,7 +481,7 @@
       });
     });
 
-    // Barres de recherche des pages sans app.js : redirection vers l'accueil
+    // Barres de recherche des pages sans catalogue (catalog.js) : redirection vers l'accueil
     document.querySelectorAll('form.search-bar[data-remote-search]').forEach(function (form) {
       form.addEventListener('submit', function (e) {
         e.preventDefault();

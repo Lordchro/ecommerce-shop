@@ -3,3 +3,4 @@
 2. Ce qui vient d'être fait et les fichiers modifiés
 3. Les commandes ou tests qui fonctionnent
 4. La prochaine étape exacte à exécuter
+5. Dans `HANDOFF.md`, maintiens une section `## Dernière demande` contenant uniquement un résumé en 1 phrase de la dernière requête de l'utilisateur (écrase l'ancienne à chaque mise à jour, ne copie jamais le prompt complet).

@@ -1,0 +1,72 @@
+# Dépendances
+node_modules/
+vendor/
+.pnp/
+.pnp.js
+
+# Fichiers de build et cache
+dist/
+build/
+out/
+.next/
+.nuxt/
+.output/
+.vite/
+.turbo/
+.cache/
+*.tsbuildinfo
+
+# Fichiers lock (très gourmands en tokens)
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+bun.lockb
+composer.lock
+
+# Médias et assets lourds (images produits, vidéos, polices)
+public/images/
+public/uploads/
+assets/images/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.avif
+*.gif
+*.ico
+*.mp4
+*.webm
+*.woff
+*.woff2
+*.ttf
+*.eot
+*.pdf
+
+# Données mockées volumineuses ou dumps SQL
+*.sql
+*.sqlite
+*.db
+*.csv
+data/products-dump.json
+
+# Logs, rapports et couverture de tests
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# Environnement et sécurité (évite les fuites et les tokens inutiles)
+.env
+.env.*
+!.env.example
+
+# Système et IDE
+.git/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

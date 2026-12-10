@@ -1,15 +1,17 @@
 /* ============================================================
    TechShop — services/mailer.js
-   Service d'envoi d'e-mails transactionnels (nodemailer).
+   Service d'envoi d'e-mails transactionnels (API HTTP Resend).
 
    Configuration via variables d'environnement (.env) :
-   - SMTP_HOST : serveur SMTP (ex. smtp.example.com)
-   - SMTP_PORT : port SMTP (587 pour STARTTLS, 465 pour SSL)
-   - SMTP_USER : identifiant / utilisateur SMTP
-   - SMTP_PASS : mot de passe / app password SMTP
-   - SMTP_FROM : adresse d'expédition (ex. "TechShop <boutique@techshop.dev>")
+   - RESEND_API_KEY : clé API Resend (ex. re_xxxxxxxxx)
+   - EMAIL_FROM     : expéditeur affiché
+                      (défaut : "TechShop <onboarding@resend.dev>")
 
-   Si la configuration est incomplète, aucun envoi n'est tenté :
+   L'API HTTP de Resend remplace Nodemailer/SMTP : les connexions
+   sortantes SMTP (ports 587/465) sont bloquées sur Render (ETIMEDOUT),
+   alors que les requêtes HTTPS sortantes fonctionnent.
+
+   Si RESEND_API_KEY est absente, aucun envoi n'est tenté :
    sendOrderConfirmationEmail() renvoie alors { ok: false, skipped: true }
    sans jamais lever d'exception — l'appelant (route POST /api/orders)
    traite l'e-mail comme non-bloquant : la commande reste validée même
@@ -18,7 +20,7 @@
 
 'use strict';
 
-const nodemailer = require('nodemailer');
+const { Resend } = require('resend');
 
 // Libellés lisibles des moyens de paiement acceptés par le backend.
 const PAYMENT_METHOD_LABELS = {
@@ -28,34 +30,18 @@ const PAYMENT_METHOD_LABELS = {
   card: 'Carte bancaire (Mastercard / Visa)',
 };
 
-/** Indique si la configuration SMTP est complète. */
+/** Indique si la configuration Resend est complète. */
 function isMailConfigured() {
-  return Boolean(
-    process.env.SMTP_HOST &&
-      process.env.SMTP_PORT &&
-      process.env.SMTP_USER &&
-      process.env.SMTP_PASS &&
-      process.env.SMTP_FROM
-  );
+  return Boolean(process.env.RESEND_API_KEY);
 }
 
-// Transporteur créé paresseusement (une seule instance par processus).
-let transporter = null;
+// Client Resend créé paresseusement (une seule instance par processus).
+let resend = null;
 
-function getTransporter() {
-  if (transporter) return transporter;
-  // Port normalisé en nombre : 587 (STARTTLS) par défaut, 465 = SSL.
-  const smtpPort = Number(process.env.SMTP_PORT) || 587;
-  transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: smtpPort,
-    secure: Number(process.env.SMTP_PORT) === 465, // 465 = SSL, 587 = STARTTLS
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-  return transporter;
+function getResend() {
+  if (resend) return resend;
+  resend = new Resend(process.env.RESEND_API_KEY);
+  return resend;
 }
 
 /** Formate un montant en euros (ex. 1299.9 → "1 299,90 €"). */
@@ -190,29 +176,36 @@ async function sendOrderConfirmationEmail(order) {
     }
     if (!isMailConfigured()) {
       console.warn(
-        '[mail] SMTP non configuré (SMTP_HOST/PORT/USER/PASS/FROM absents) : ' +
+        '[mail] Resend non configuré (RESEND_API_KEY absent) : ' +
           "e-mail de confirmation ignoré pour la commande #%s.",
         order.orderNumber || order.id
       );
-      return { ok: false, skipped: true, error: 'SMTP non configuré.' };
+      return { ok: false, skipped: true, error: 'Resend non configuré.' };
     }
 
-    // Trace visible dans les logs Render : destinataire + configuration SMTP.
-    // (Le port est relu ici car smtpPort est propre à getTransporter().)
-    console.log('[MAIL] Envoi vers', customer.email,
-      '(SMTP %s:%s, secure=%s)',
-      process.env.SMTP_HOST,
-      Number(process.env.SMTP_PORT) || 587,
-      Number(process.env.SMTP_PORT) === 465);
+    // Trace visible dans les logs Render : destinataire.
+    console.log('[MAIL] Envoi Resend vers', customer.email);
 
-    const info = await getTransporter().sendMail({
-      from: process.env.SMTP_FROM,
+    const result = await getResend().emails.send({
+      from: process.env.EMAIL_FROM || 'TechShop <onboarding@resend.dev>',
       to: customer.email,
       subject:
         'Confirmation de votre commande #' + (order.orderNumber || order.id) + ' — TechShop',
       html: buildOrderEmailHtml(order),
     });
-    console.log('[mail] E-mail de confirmation envoyé : %s', info.messageId);
+
+    // Resend ne lève pas d'exception en cas d'échec API : il renvoie
+    // { data, error }. On normalise pour que l'appelant reste inchangé.
+    if (result && result.error) {
+      const message =
+        (result.error && (result.error.message || result.error.name)) ||
+        'Erreur API Resend inconnue.';
+      console.error('[MAIL ERROR]', result.error);
+      return { ok: false, error: String(message) };
+    }
+
+    const messageId = result && result.data ? result.data.id : undefined;
+    console.log('[mail] E-mail de confirmation envoyé : %s', messageId);
     return { ok: true };
   } catch (err) {
     // Jamais bloquant pour la commande : simple journalisation.

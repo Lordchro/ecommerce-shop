@@ -1,20 +1,21 @@
 # HANDOFF — TechShop
 
 ## 1) Objectif actuel
-Vérification/complétion de l'espace client et de l'envoi d'e-mail : TERMINÉ et vérifié (`node --check` OK).
+Passage de l'envoi d'e-mails de Nodemailer/SMTP à l'API HTTP Resend (SMTP bloqué sur Render, ETIMEDOUT) : TERMINÉ et vérifié.
 
 ## 2) Ce qui vient d'être fait + fichiers modifiés
-- **Constat** : `public/account.html` (header/footer/CSS, garde d'auth avec écran « Connexion requise », onglets suivi/historique/informations), `public/js/account.js` (timeline de suivi, appel `GET /api/orders/my-orders`, déconnexion) et la route protégée `GET /api/orders/my-orders` (`server.js` ~ligne 1151, via `getClient` Bearer) existaient déjà et étaient conformes. Le lien « Mon compte » vers `account.html` est injecté par `public/js/auth.js` (`renderNav`) quand l'utilisateur est connecté.
-- **`services/mailer.js`** : port SMTP normalisé `Number(process.env.SMTP_PORT) || 587` (secure inchangé : `=== 465`), ajout de `console.log('[MAIL] Envoi vers', email, …)` avant `sendMail` et `console.error('[MAIL ERROR]', err)` dans le catch (logs Render).
-- **`server.js`** : bloc d'envoi post-commande simplifié (`Promise.resolve().then(...)`), toujours non-bloquant après `res.status(201)` ; `nodemailer ^10.6.6` bien présent dans `package.json` et installé.
+- **`services/mailer.js`** : remplacé Nodemailer par `const { Resend } = require('resend')` (client initialisé paresseusement avec `RESEND_API_KEY`). `sendOrderConfirmationEmail()` appelle `resend.emails.send({ from: EMAIL_FROM || 'TechShop <onboarding@resend.dev>', to, subject, html })`, gère le cas où Resend renvoie `{ error }` sans lever d'exception, log `[MAIL] Envoi Resend vers <email>` / `[MAIL ERROR]`. `isMailConfigured()` ne teste plus que `RESEND_API_KEY`.
+- **`package.json`** : `resend` installé, `nodemailer` désinstallé.
+- **`.env.example`** : section SMTP remplacée par `RESEND_API_KEY=re_xxxxxxxxx` et `EMAIL_FROM=TechShop <onboarding@resend.dev>`.
+- **`server.js`** : commentaires mis à jour (aucun changement de logique ; l'appel reste non-bloquant après `res.status(201)`).
 
 ## 3) Commandes / tests qui fonctionnent
-- `node --check server.js`, `node --check services/mailer.js`, `node --check public/js/account.js` → OK.
-- `require('nodemailer')` → version 10.6.6 chargée.
+- `node --check server.js`, `node --check services/mailer.js` → OK.
+- Test réel : appel Resend avec clé invalide → `[MAIL] Envoi Resend vers …` puis `[MAIL ERROR]` (401), résultat normalisé `{ ok: false, error: 'API key is invalid' }`, aucune exception.
 - `npm start` reste dépendant d'une PostgreSQL joignable (`DATABASE_URL`).
 
 ## 4) Prochaine étape exacte
-Déployer sur Render et passer une commande de test pour vérifier dans les logs la trace `[MAIL] Envoi vers …` puis `[MAIL ERROR]` le cas échéant (SMTP_HOST/PORT/USER/PASS/FROM à configurer dans l'environnement Render).
+Ajouter `RESEND_API_KEY` (et éventuellement `EMAIL_FROM` avec un domaine vérifié) dans l'environnement Render, redéployer et passer une commande de test pour valider `[MAIL] Envoi Resend vers …` dans les logs.
 
 ## Dernière demande
-Vérifier/compléter l'espace client (account.html, my-orders, barre de progression du statut) et les logs d'envoi d'e-mail SMTP ([MAIL]/[MAIL ERROR]).
+Remplacer l'envoi SMTP Nodemailer (ETIMEDOUT sur Render) par l'API HTTP Resend dans le mailer et `.env.example`.

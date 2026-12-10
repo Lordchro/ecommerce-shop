@@ -3,8 +3,8 @@ const path = require('path');
 const crypto = require('crypto');
 
 // Charge les variables d'environnement depuis le fichier .env à la racine
-// (ADMIN_KEY, PORT, SMTP…, DATABASE_URL). Ce fichier est ignoré par git
-// (voir .gitignore).
+// (ADMIN_KEY, PORT, RESEND_API_KEY…, DATABASE_URL). Ce fichier est ignoré
+// par git (voir .gitignore).
 require('dotenv').config();
 
 // Service d'envoi d'e-mails transactionnels (confirmation de commande).
@@ -1504,10 +1504,11 @@ app.post('/api/orders', async (req, res) => {
     res.status(201).json(order);
 
     // E-mail de confirmation : strictement non-bloquant. L'e-mail est envoyé
-    // après la réponse HTTP ; en cas d'échec SMTP (variables non configurées,
-    // serveur injoignable…), la commande reste validée et l'écran de
+    // après la réponse HTTP ; en cas d'échec Resend (clé non configurée,
+    // API injoignable…), la commande reste validée et l'écran de
     // confirmation s'affiche quand même — seule la console en est informée.
-    // Le mailer journalise lui-même « [MAIL] Envoi vers … » et « [MAIL ERROR] ».
+    // Le mailer journalise lui-même « [MAIL] Envoi Resend vers … » et
+    // « [MAIL ERROR] ».
     Promise.resolve()
       .then(() => sendOrderConfirmationEmail(order))
       .catch((mailErr) => {

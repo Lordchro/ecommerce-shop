@@ -1,14 +1,17 @@
 const express = require('express');
 const path = require('path');
-const fs = require('fs');
 const crypto = require('crypto');
 
 // Charge les variables d'environnement depuis le fichier .env à la racine
-// (ADMIN_KEY, PORT, SMTP_…). Ce fichier est ignoré par git (voir .gitignore).
+// (ADMIN_KEY, PORT, SMTP…, DATABASE_URL). Ce fichier est ignoré par git
+// (voir .gitignore).
 require('dotenv').config();
 
 // Service d'envoi d'e-mails transactionnels (confirmation de commande).
 const { sendOrderConfirmationEmail } = require('./services/mailer');
+// Persistance PostgreSQL : pool, requêtes paramétrées, création des tables
+// et initialisation (catalogue produits + compte admin) au démarrage.
+const { pool, query, initDb, hashPassword, verifyPassword } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -19,9 +22,10 @@ const PORT = process.env.PORT || 3000;
 // désactivé tant que de vraies clés client ne sont pas configurées.
 const DEMO_MODE = process.env.NODE_ENV !== 'production';
 
-const DATA_DIR = path.join(__dirname, 'data');
-const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
-const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+// Convertit une date PostgreSQL (Date JS) en chaîne ISO, ou undefined.
+function isoOrNull(date) {
+  return date instanceof Date ? date.toISOString() : date || null;
+}
 
 // En-têtes de sécurité de base (équivalent léger de helmet, sans dépendance
 // supplémentaire) : appliqués à toutes les réponses, statiques comprises.
@@ -39,41 +43,6 @@ app.use((req, res, next) => {
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
-
-function readJson(file) {
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
-}
-
-function writeJson(file, data) {
-  fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
-}
-
-// Garantit la présence du dossier data/ et de ses fichiers de données.
-// En Docker/production, data/ peut être absent (volume non monté, système
-// de fichiers éphémère type Render) : sans ce garde, la lecture du
-// catalogue échouerait avec une erreur ENOENT (500 → « Impossible de
-// charger le catalogue »). Le catalogue « peuplé » est fourni par l'image
-// (.dockerignore réinclut data/products.json) ; ce garde ne crée que le
-// fichier vide en dernier recours. Même convention que ensureAdminsFile().
-function ensureDataFiles() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(PRODUCTS_FILE)) {
-    writeJson(PRODUCTS_FILE, []);
-  }
-  if (!fs.existsSync(ORDERS_FILE)) {
-    writeJson(ORDERS_FILE, []);
-  }
-}
-// Ne jamais faire planter le démarrage si data/ ne peut pas être écrit
-// (ex. système de fichiers en lecture seule) : la route /api/products
-// renverra alors une erreur propre et la stack sera journalisée.
-try {
-  ensureDataFiles();
-} catch (err) {
-  console.error('[data] Impossible de préparer data/ au démarrage :', err);
-}
 
 // Normalisation des champs « solde » d'un produit :
 // - onSale : booléen (false par défaut)
@@ -98,53 +67,27 @@ function effectivePrice(product) {
   return product.price;
 }
 
-// Horodatage des produits (utilisé par le tri « Date » / « Dernière mise à jour ») :
-// - createdAt : date de création ISO (figée à la première occurrence)
-// - updatedAt : date de dernière mise à jour ISO
-// Les produits existants sans ces champs reçoivent une valeur par défaut
-// (epoch Unix) de façon paresseuse à la première lecture, puis le fichier
-// est réécrit une seule fois pour persister la migration.
-const LEGACY_TIMESTAMP = new Date(0).toISOString();
-
-function ensureTimestamps(products) {
-  let migrated = false;
-  for (const p of products) {
-    if (!p.createdAt) {
-      p.createdAt = LEGACY_TIMESTAMP;
-      migrated = true;
-    }
-    if (!p.updatedAt) {
-      p.updatedAt = p.createdAt;
-      migrated = true;
-    }
-  }
-  return migrated;
-}
-
-// Lecture des produits avec garantie d'horodatage + persistance de la migration.
-// Tolérant aux fichiers absents ou corrompus : au lieu de propager une
-// exception (500 sur /api/products), on journalise l'erreur détaillée et on
-// retombe sur un catalogue vide pour que la boutique reste consultable.
-function readProductsWithTimestamps() {
-  let products;
-  try {
-    products = readJson(PRODUCTS_FILE);
-  } catch (err) {
-    console.error(
-      '[products] Fichier illisible ou JSON invalide (%s) : %s',
-      PRODUCTS_FILE,
-      err && err.stack ? err.stack : err
-    );
-    return [];
-  }
-  if (!Array.isArray(products)) {
-    console.error('[products] Contenu inattendu (pas un tableau) :', PRODUCTS_FILE);
-    return [];
-  }
-  if (ensureTimestamps(products)) {
-    writeJson(PRODUCTS_FILE, products);
-  }
-  return products;
+// Convertit une ligne « products » (PostgreSQL) en objet produit attendu
+// par le front (mêmes champs qu'avant la migration JSON).
+function productFromRow(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    price: Number(row.price),
+    oldPrice: row.old_price !== null && row.old_price !== undefined
+      ? Number(row.old_price)
+      : null,
+    image: row.image,
+    description: row.description,
+    stock: row.stock,
+    onSale: row.on_sale === true,
+    discountPercent: Number(row.discount_percent) || 0,
+    colors: Array.isArray(row.colors) ? row.colors : [],
+    reviews: Array.isArray(row.reviews) ? row.reviews : [],
+    createdAt: isoOrNull(row.created_at),
+    updatedAt: isoOrNull(row.updated_at),
+  };
 }
 
 // Comparaison en temps constant (évite les attaques temporelles sur la clé).
@@ -192,11 +135,11 @@ app.get('/api/admin/verify', requireAdmin, (req, res) => {
 });
 
 // ---------- Gestion multi-comptes administrateurs (hiérarchisée) ----------
-// Comptes stockés dans data/admins.json :
-// { id, username, passwordHash: "salt:hash" (scrypt), role, permissions, active }
+// Les comptes admin sont des lignes de la table « users » avec un username
+// renseigné (colonne email laissée à NULL) :
+// { id, name, username, password_hash (scrypt « sel:hash »), role, permissions, active, created_at }
 // Le Super Admin principal reste défini via ADMIN_KEY dans le fichier .env
 // et possède toutes les permissions par défaut.
-const ADMINS_FILE = path.join(DATA_DIR, 'admins.json');
 const VALID_ROLES = ['superadmin', 'admin', 'support'];
 const VALID_PERMISSIONS = ['products', 'sales', 'support'];
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // durée de vie d'une session : 8 h
@@ -204,40 +147,16 @@ const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // durée de vie d'une session : 8 h
 // Sessions en mémoire : token -> { accountId, role, permissions, expiresAt }
 const sessions = new Map();
 
-function ensureAdminsFile() {
-  if (!fs.existsSync(ADMINS_FILE)) {
-    writeJson(ADMINS_FILE, []);
-  }
-}
-
-function readAdmins() {
-  try {
-    return readJson(ADMINS_FILE);
-  } catch (err) {
-    return [];
-  }
-}
-
-// Hachage scrypt avec sel aléatoire → « selHex:hashHex »
-function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex');
-  return `${salt}:${hash}`;
-}
-
-function verifyPassword(password, stored) {
-  const parts = String(stored || '').split(':');
-  if (parts.length !== 2) return false;
-  const candidate = crypto.scryptSync(String(password), parts[0], 64);
-  const expected = Buffer.from(parts[1], 'hex');
-  if (candidate.length !== expected.length) return false;
-  return crypto.timingSafeEqual(candidate, expected);
-}
-
-// Retire le hash de mot de passe avant de renvoyer un compte au front.
-function sanitizeAdmin(admin) {
-  const { passwordHash, ...safe } = admin;
-  return safe;
+// Retire les champs sensibles avant de renvoyer un compte admin au front.
+function sanitizeAdmin(row) {
+  return {
+    id: row.id,
+    username: row.username,
+    role: row.role,
+    permissions: Array.isArray(row.permissions) ? row.permissions : [],
+    active: row.active,
+    createdAt: isoOrNull(row.created_at),
+  };
 }
 
 function createSession(account) {
@@ -267,7 +186,7 @@ function getSession(req) {
 // POST /api/admin/login — connexion par identifiants (petits comptes)
 // ou par clé Super Admin (ADMIN_KEY du fichier .env).
 // Réponse : { token, role, permissions, username }
-app.post('/api/admin/login', (req, res) => {
+app.post('/api/admin/login', async (req, res) => {
   try {
     const { username, password, adminKey } = req.body || {};
 
@@ -302,12 +221,15 @@ app.post('/api/admin/login', (req, res) => {
     ) {
       return res.status(400).json({ error: 'Identifiants invalides.' });
     }
-    ensureAdminsFile();
-    const account = readAdmins().find((a) => a.username === username);
+    const result = await query(
+      'SELECT * FROM users WHERE username = $1 LIMIT 1',
+      [username]
+    );
+    const account = result.rows[0];
     if (
       !account ||
       !account.active ||
-      !verifyPassword(password, account.passwordHash)
+      !verifyPassword(password, account.password_hash)
     ) {
       return res
         .status(401)
@@ -379,17 +301,19 @@ function requirePermission(permission) {
   };
 }
 // GET /api/admin/users — liste des comptes (sans les hashes) — Super Admin.
-app.get('/api/admin/users', requireSuperAdmin, (req, res) => {
+app.get('/api/admin/users', requireSuperAdmin, async (req, res) => {
   try {
-    ensureAdminsFile();
-    res.json(readAdmins().map(sanitizeAdmin));
+    const result = await query(
+      'SELECT * FROM users WHERE username IS NOT NULL ORDER BY id'
+    );
+    res.json(result.rows.map(sanitizeAdmin));
   } catch (err) {
     res.status(500).json({ error: 'Impossible de lire les comptes.' });
   }
 });
 
 // POST /api/admin/users — crée un petit compte avec ses permissions — Super Admin.
-app.post('/api/admin/users', requireSuperAdmin, (req, res) => {
+app.post('/api/admin/users', requireSuperAdmin, async (req, res) => {
   try {
     const { username, password, permissions, role } = req.body || {};
     if (!username || !password) {
@@ -411,39 +335,47 @@ app.post('/api/admin/users', requireSuperAdmin, (req, res) => {
     const perms = sanitizePermissions(permissions) || [];
     const accountRole = role === 'support' ? 'support' : 'admin';
 
-    ensureAdminsFile();
-    const admins = readAdmins();
-    if (admins.some((a) => a.username === username)) {
+    const existing = await query(
+      'SELECT 1 FROM users WHERE username = $1 LIMIT 1',
+      [username]
+    );
+    if (existing.rowCount > 0) {
       return res
         .status(409)
         .json({ error: "Ce nom d'utilisateur existe déjà." });
     }
 
-    const account = {
-      id: admins.length > 0 ? Math.max(...admins.map((a) => a.id)) + 1 : 1,
-      username,
-      passwordHash: hashPassword(password),
-      role: accountRole,
-      permissions: perms,
-      active: true,
-      createdAt: new Date().toISOString(),
-    };
-    admins.push(account);
-    writeJson(ADMINS_FILE, admins);
-    res.status(201).json(sanitizeAdmin(account));
+    const inserted = await query(
+      `INSERT INTO users (name, username, password_hash, role, permissions, active)
+       VALUES ($1, $2, $3, $4, $5::jsonb, TRUE) RETURNING *`,
+      [username, username, hashPassword(password), accountRole, JSON.stringify(perms)]
+    );
+    res.status(201).json(sanitizeAdmin(inserted.rows[0]));
   } catch (err) {
     res.status(500).json({ error: "Erreur lors de la création du compte." });
   }
 });
 
 // PUT /api/admin/users/:id — modifie permissions / statut actif / mot de passe — Super Admin.
-app.put('/api/admin/users/:id', requireSuperAdmin, (req, res) => {
+app.put('/api/admin/users/:id', requireSuperAdmin, async (req, res) => {
   try {
-    const admins = readAdmins();
-    const account = admins.find((a) => a.id === Number(req.params.id));
+    const found = await query(
+      'SELECT * FROM users WHERE id = $1 AND username IS NOT NULL LIMIT 1',
+      [Number(req.params.id)]
+    );
+    const account = found.rows[0];
     if (!account) return res.status(404).json({ error: 'Compte introuvable.' });
 
     const { permissions, active, password, role } = req.body || {};
+
+    // Construction dynamique de l'UPDATE (seuls les champs fournis).
+    const updates = [];
+    const values = [];
+    let idx = 1;
+    const push = (column, value) => {
+      updates.push(`${column} = $${idx++}`);
+      values.push(value);
+    };
 
     if (permissions !== undefined) {
       const perms = sanitizePermissions(permissions);
@@ -452,7 +384,7 @@ app.put('/api/admin/users/:id', requireSuperAdmin, (req, res) => {
           .status(400)
           .json({ error: 'permissions doit être un tableau de chaînes.' });
       }
-      account.permissions = perms;
+      push('permissions', JSON.stringify(perms));
     }
     if (active !== undefined) {
       if (typeof active !== 'boolean') {
@@ -460,10 +392,10 @@ app.put('/api/admin/users/:id', requireSuperAdmin, (req, res) => {
           .status(400)
           .json({ error: 'Le champ active doit être un booléen.' });
       }
-      account.active = active;
+      push('active', active);
     }
     if (role !== undefined && ['admin', 'support'].includes(role)) {
-      account.role = role;
+      push('role', role);
     }
     if (password !== undefined) {
       if (
@@ -477,11 +409,19 @@ app.put('/api/admin/users/:id', requireSuperAdmin, (req, res) => {
             error: 'Le mot de passe doit contenir entre 6 et 128 caractères.',
           });
       }
-      account.passwordHash = hashPassword(password);
+      push('password_hash', hashPassword(password));
     }
 
-    writeJson(ADMINS_FILE, admins);
-    res.json(sanitizeAdmin(account));
+    if (updates.length === 0) {
+      return res.json(sanitizeAdmin(account));
+    }
+
+    const updated = await query(
+      `UPDATE users SET ${updates.join(', ')}
+       WHERE id = $${idx} AND username IS NOT NULL RETURNING *`,
+      [...values, Number(req.params.id)]
+    );
+    res.json(sanitizeAdmin(updated.rows[0]));
   } catch (err) {
     res
       .status(500)
@@ -490,14 +430,15 @@ app.put('/api/admin/users/:id', requireSuperAdmin, (req, res) => {
 });
 
 // DELETE /api/admin/users/:id — supprime un compte — Super Admin.
-app.delete('/api/admin/users/:id', requireSuperAdmin, (req, res) => {
+app.delete('/api/admin/users/:id', requireSuperAdmin, async (req, res) => {
   try {
-    const admins = readAdmins();
-    const index = admins.findIndex((a) => a.id === Number(req.params.id));
-    if (index === -1) return res.status(404).json({ error: 'Compte introuvable.' });
-
-    admins.splice(index, 1);
-    writeJson(ADMINS_FILE, admins);
+    const deleted = await query(
+      'DELETE FROM users WHERE id = $1 AND username IS NOT NULL',
+      [Number(req.params.id)]
+    );
+    if (deleted.rowCount === 0) {
+      return res.status(404).json({ error: 'Compte introuvable.' });
+    }
     res.json({ message: 'Compte supprimé.' });
   } catch (err) {
     res
@@ -513,23 +454,24 @@ function sanitizePermissions(list) {
 }
 
 // ---------- Support client (tickets) ----------
-// Tickets stockés dans data/tickets.json :
-// { id, name, email, subject, message, status, reply, internalNote, createdAt, updatedAt }
-const TICKETS_FILE = path.join(DATA_DIR, 'tickets.json');
+// Tickets stockés dans la table PostgreSQL « tickets » :
+// { id, user_id, name, email, subject, message, status, reply, internal_note, created_at, updated_at }
 const TICKET_STATUSES = ['nouveau', 'en_cours', 'résolu'];
 
-function ensureTicketsFile() {
-  if (!fs.existsSync(TICKETS_FILE)) {
-    writeJson(TICKETS_FILE, []);
-  }
-}
-
-function readTickets() {
-  try {
-    return readJson(TICKETS_FILE);
-  } catch (err) {
-    return [];
-  }
+// Convertit une ligne « tickets » en objet attendu par le front.
+function ticketFromRow(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    subject: row.subject,
+    message: row.message,
+    status: row.status,
+    reply: row.reply,
+    internalNote: row.internal_note,
+    createdAt: isoOrNull(row.created_at),
+    updatedAt: isoOrNull(row.updated_at),
+  };
 }
 
 // Validation basique d'une adresse e-mail (format simple, suffisant ici).
@@ -553,7 +495,7 @@ function boundedText(value, max) {
 
 // POST /api/support/tickets — route PUBLIQUE : un client crée un ticket.
 // Champs requis : name, email, subject, message. Statut initial : 'nouveau'.
-app.post('/api/support/tickets', (req, res) => {
+app.post('/api/support/tickets', async (req, res) => {
   try {
     const { name, email, subject, message } = req.body || {};
     if (!isValidEmail(email)) {
@@ -569,24 +511,20 @@ app.post('/api/support/tickets', (req, res) => {
       });
     }
 
-    ensureTicketsFile();
-    const tickets = readTickets();
-    const ticket = {
-      id: Date.now(),
-      name: safeName,
-      email: String(email).trim().toLowerCase(),
-      subject: safeSubject,
-      message: safeMessage,
-      status: 'nouveau',
-      reply: '',
-      internalNote: '',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+    const normalizedEmail = String(email).trim().toLowerCase();
+    // Lie le ticket au compte client s'il existe (sinon user_id reste NULL).
+    const owner = await query(
+      'SELECT id FROM users WHERE email = $1 AND username IS NULL LIMIT 1',
+      [normalizedEmail]
+    );
+    const userId = owner.rows[0] ? owner.rows[0].id : null;
 
-    tickets.push(ticket);
-    writeJson(TICKETS_FILE, tickets);
-    res.status(201).json(ticket);
+    const inserted = await query(
+      `INSERT INTO tickets (user_id, name, email, subject, message, status)
+       VALUES ($1, $2, $3, $4, $5, 'nouveau') RETURNING *`,
+      [userId, safeName, normalizedEmail, safeSubject, safeMessage]
+    );
+    res.status(201).json(ticketFromRow(inserted.rows[0]));
   } catch (err) {
     res
       .status(500)
@@ -595,10 +533,10 @@ app.post('/api/support/tickets', (req, res) => {
 });
 
 // GET /api/support/tickets — liste des tickets — permission 'support'.
-app.get('/api/support/tickets', requirePermission('support'), (req, res) => {
+app.get('/api/support/tickets', requirePermission('support'), async (req, res) => {
   try {
-    ensureTicketsFile();
-    res.json(readTickets());
+    const result = await query('SELECT * FROM tickets ORDER BY id DESC');
+    res.json(result.rows.map(ticketFromRow));
   } catch (err) {
     res.status(500).json({ error: 'Impossible de lire les tickets.' });
   }
@@ -607,13 +545,18 @@ app.get('/api/support/tickets', requirePermission('support'), (req, res) => {
 // PUT /api/support/tickets/:id — met à jour un ticket — permission 'support'.
 // Champs modifiables : status ('nouveau'|'en_cours'|'résolu'),
 // reply (réponse envoyée au client) et internalNote (note interne).
-app.put('/api/support/tickets/:id', requirePermission('support'), (req, res) => {
+app.put('/api/support/tickets/:id', requirePermission('support'), async (req, res) => {
   try {
-    const tickets = readTickets();
-    const ticket = tickets.find((t) => t.id === Number(req.params.id));
-    if (!ticket) return res.status(404).json({ error: 'Ticket introuvable.' });
-
     const { status, reply, internalNote } = req.body || {};
+
+    // Construction dynamique de l'UPDATE (seuls les champs fournis).
+    const updates = [];
+    const values = [];
+    let idx = 1;
+    const push = (column, value) => {
+      updates.push(`${column} = $${idx++}`);
+      values.push(value);
+    };
 
     if (status !== undefined) {
       if (!TICKET_STATUSES.includes(status)) {
@@ -621,7 +564,7 @@ app.put('/api/support/tickets/:id', requirePermission('support'), (req, res) => 
           error: `Statut invalide. Valeurs possibles : ${TICKET_STATUSES.join(', ')}.`,
         });
       }
-      ticket.status = status;
+      push('status', status);
     }
     if (reply !== undefined) {
       if (typeof reply !== 'string') {
@@ -629,7 +572,7 @@ app.put('/api/support/tickets/:id', requirePermission('support'), (req, res) => 
           .status(400)
           .json({ error: 'Le champ reply doit être une chaîne.' });
       }
-      ticket.reply = reply;
+      push('reply', reply);
     }
     if (internalNote !== undefined) {
       if (typeof internalNote !== 'string') {
@@ -637,12 +580,29 @@ app.put('/api/support/tickets/:id', requirePermission('support'), (req, res) => 
           .status(400)
           .json({ error: 'Le champ internalNote doit être une chaîne.' });
       }
-      ticket.internalNote = internalNote;
+      push('internal_note', internalNote);
     }
 
-    ticket.updatedAt = new Date().toISOString();
-    writeJson(TICKETS_FILE, tickets);
-    res.json(ticket);
+    if (updates.length === 0) {
+      const unchanged = await query(
+        'SELECT * FROM tickets WHERE id = $1 LIMIT 1',
+        [Number(req.params.id)]
+      );
+      if (unchanged.rows[0] === undefined) {
+        return res.status(404).json({ error: 'Ticket introuvable.' });
+      }
+      return res.json(ticketFromRow(unchanged.rows[0]));
+    }
+
+    updates.push('updated_at = NOW()');
+    const updated = await query(
+      `UPDATE tickets SET ${updates.join(', ')} WHERE id = $${idx} RETURNING *`,
+      [...values, Number(req.params.id)]
+    );
+    if (updated.rows[0] === undefined) {
+      return res.status(404).json({ error: 'Ticket introuvable.' });
+    }
+    res.json(ticketFromRow(updated.rows[0]));
   } catch (err) {
     res
       .status(500)
@@ -651,37 +611,25 @@ app.put('/api/support/tickets/:id', requirePermission('support'), (req, res) => 
 });
 
 // ---------- Authentification client ----------
-// Clients stockés dans data/users.json :
-// { id, email, name, provider ('email'|'google'|'apple'), passwordHash?, pendingCode?, codeExpiresAt?, createdAt }
+// Les clients sont des lignes de la table « users » sans username
+// (role 'user') : { id, name, email, provider, password_hash?, pending_code?,
+// code_expires_at?, created_at }
 // Sessions client en mémoire (indépendantes des sessions admin) :
 // token -> { userId, expiresAt }
-const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const CLIENT_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // durée de vie : 7 jours
 const QUICK_CODE_TTL_MS = 10 * 60 * 1000; // validité d'un code rapide : 10 min
 const clientSessions = new Map();
 
-function ensureUsersFile() {
-  if (!fs.existsSync(USERS_FILE)) {
-    writeJson(USERS_FILE, []);
-  }
-}
-
-function readUsers() {
-  try {
-    return readJson(USERS_FILE);
-  } catch (err) {
-    return [];
-  }
-}
-
-function nextUserId(users) {
-  return users.length > 0 ? Math.max(...users.map((u) => u.id)) + 1 : 1;
-}
-
 // Retire les champs sensibles avant d'envoyer un client au front.
-function sanitizeUser(user) {
-  const { passwordHash, pendingCode, codeExpiresAt, ...safe } = user;
-  return safe;
+function sanitizeUser(row) {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    provider: row.provider,
+    role: row.role,
+    createdAt: isoOrNull(row.created_at),
+  };
 }
 
 function createClientSession(user) {
@@ -694,7 +642,7 @@ function createClientSession(user) {
 }
 
 // Récupère le client authentifié à partir du header « Authorization: Bearer <token> ».
-function getClient(req) {
+async function getClient(req) {
   const header = req.headers['authorization'] || '';
   if (!header.startsWith('Bearer ')) return null;
   const token = header.slice(7);
@@ -704,32 +652,39 @@ function getClient(req) {
     clientSessions.delete(token);
     return null;
   }
-  return readUsers().find((u) => u.id === session.userId) || null;
+  const result = await query(
+    'SELECT * FROM users WHERE id = $1 AND username IS NULL LIMIT 1',
+    [session.userId]
+  );
+  return result.rows[0] || null;
 }
 
 // POST /api/auth/request-code — « lien rapide » par e-mail : génère un code à
 // 6 chiffres et le renvoie (mode démo — en production, il serait envoyé par
 // e-mail via un service de messagerie ; le champ codeWouldBeEmailed vaut false
 // tant qu'on est en démo).
-app.post('/api/auth/request-code', (req, res) => {
+app.post('/api/auth/request-code', async (req, res) => {
   try {
     const { email } = req.body || {};
     if (!isValidEmail(email)) {
       return res.status(400).json({ error: 'Adresse e-mail invalide.' });
     }
-    ensureUsersFile();
-    const users = readUsers();
     const normalizedEmail = String(email).trim().toLowerCase();
-    const user = users.find((u) => u.email === normalizedEmail);
+    const found = await query(
+      'SELECT * FROM users WHERE email = $1 AND username IS NULL LIMIT 1',
+      [normalizedEmail]
+    );
+    const user = found.rows[0];
     if (!user) {
       return res
         .status(404)
         .json({ error: 'Aucun compte pour cet e-mail. Connectez-vous d’abord.' });
     }
     const code = String(Math.floor(100000 + Math.random() * 900000));
-    user.pendingCode = code;
-    user.codeExpiresAt = Date.now() + QUICK_CODE_TTL_MS;
-    writeJson(USERS_FILE, users);
+    await query(
+      'UPDATE users SET pending_code = $1, code_expires_at = $2 WHERE id = $3',
+      [code, Date.now() + QUICK_CODE_TTL_MS, user.id]
+    );
     if (DEMO_MODE) {
       // Mode démo : le code est renvoyé directement (et affiché côté serveur).
       console.log(`[auth][démo] Code de connexion pour ${normalizedEmail} : ${code}`);
@@ -752,7 +707,7 @@ app.post('/api/auth/request-code', (req, res) => {
 //    OAuth), connexion directe ; sinon inscription rapide (mot de passe
 //    optionnel, min. 6 caractères s'il est fourni).
 // Réponse : { token, user: { id, email, name, provider, createdAt } }
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   try {
     const { email, name, password, code } = req.body || {};
     if (!isValidEmail(email)) {
@@ -774,25 +729,29 @@ app.post('/api/auth/login', (req, res) => {
     }
     const normalizedEmail = String(email).trim().toLowerCase();
 
-    ensureUsersFile();
-    const users = readUsers();
-    let user = users.find((u) => u.email === normalizedEmail);
+    const found = await query(
+      'SELECT * FROM users WHERE email = $1 AND username IS NULL LIMIT 1',
+      [normalizedEmail]
+    );
+    let user = found.rows[0];
 
     // 1) Code rapide : doit correspondre au code en attente et non expiré.
     if (code) {
       if (
         !user ||
-        !user.pendingCode ||
-        Date.now() > (user.codeExpiresAt || 0) ||
-        !safeCompare(String(code), user.pendingCode)
+        !user.pending_code ||
+        Date.now() > Number(user.code_expires_at || 0) ||
+        !safeCompare(String(code), user.pending_code)
       ) {
         return res.status(401).json({ error: 'Code invalide ou expiré.' });
       }
-      delete user.pendingCode;
-      delete user.codeExpiresAt;
-    } else if (user && user.passwordHash) {
+      await query(
+        'UPDATE users SET pending_code = NULL, code_expires_at = NULL WHERE id = $1',
+        [user.id]
+      );
+    } else if (user && user.password_hash) {
       // 2) Compte avec mot de passe : vérification obligatoire.
-      if (!password || !verifyPassword(password, user.passwordHash)) {
+      if (!password || !verifyPassword(password, user.password_hash)) {
         return res.status(401).json({ error: 'Mot de passe incorrect.' });
       }
     } else if (!user && !password) {
@@ -806,27 +765,29 @@ app.post('/api/auth/login', (req, res) => {
 
     // Inscription rapide si le client n’existe pas encore.
     if (!user) {
-      user = {
-        id: nextUserId(users),
-        email: normalizedEmail,
-        name: String(name || '').trim() || normalizedEmail.split('@')[0],
-        provider: 'email',
-        createdAt: new Date().toISOString(),
-      };
-      if (password) {
-        if (String(password).length < 6) {
-          return res.status(400).json({
-            error: 'Le mot de passe doit contenir au moins 6 caractères.',
-          });
-        }
-        user.passwordHash = hashPassword(password);
+      if (password && String(password).length < 6) {
+        return res.status(400).json({
+          error: 'Le mot de passe doit contenir au moins 6 caractères.',
+        });
       }
-      users.push(user);
+      const inserted = await query(
+        `INSERT INTO users (email, name, password_hash, provider)
+         VALUES ($1, $2, $3, 'email') RETURNING *`,
+        [
+          normalizedEmail,
+          String(name || '').trim() || normalizedEmail.split('@')[0],
+          password ? hashPassword(password) : null,
+        ]
+      );
+      user = inserted.rows[0];
     } else if (name && name !== user.name) {
+      await query('UPDATE users SET name = $1 WHERE id = $2', [
+        String(name).trim(),
+        user.id,
+      ]);
       user.name = String(name).trim();
     }
 
-    writeJson(USERS_FILE, users);
     const token = createClientSession(user);
     res.json({ token, user: sanitizeUser(user) });
   } catch (err) {
@@ -843,7 +804,7 @@ app.post('/api/auth/login', (req, res) => {
 // créer la session (TODO : brancher les vraies clés plus tard).
 const OAUTH_PROVIDERS = ['google', 'apple'];
 
-app.post('/api/auth/oauth', (req, res) => {
+app.post('/api/auth/oauth', async (req, res) => {
   try {
     const { provider, email, name, idToken } = req.body || {};
     if (!OAUTH_PROVIDERS.includes(provider)) {
@@ -875,19 +836,22 @@ app.post('/api/auth/oauth', (req, res) => {
     }
     const normalizedEmail = String(email).trim().toLowerCase();
 
-    ensureUsersFile();
-    const users = readUsers();
-    let user = users.find((u) => u.email === normalizedEmail);
+    const found = await query(
+      'SELECT * FROM users WHERE email = $1 AND username IS NULL LIMIT 1',
+      [normalizedEmail]
+    );
+    let user = found.rows[0];
     if (!user) {
-      user = {
-        id: nextUserId(users),
-        email: normalizedEmail,
-        name: String(name || '').trim() || normalizedEmail.split('@')[0],
-        provider,
-        createdAt: new Date().toISOString(),
-      };
-      users.push(user);
-      writeJson(USERS_FILE, users);
+      const inserted = await query(
+        `INSERT INTO users (email, name, provider)
+         VALUES ($1, $2, $3) RETURNING *`,
+        [
+          normalizedEmail,
+          String(name || '').trim() || normalizedEmail.split('@')[0],
+          provider,
+        ]
+      );
+      user = inserted.rows[0];
     }
 
     const token = createClientSession(user);
@@ -898,8 +862,8 @@ app.post('/api/auth/oauth', (req, res) => {
 });
 
 // GET /api/auth/me — renvoie le client connecté à partir du token Bearer.
-app.get('/api/auth/me', (req, res) => {
-  const user = getClient(req);
+app.get('/api/auth/me', async (req, res) => {
+  const user = await getClient(req);
   if (!user) {
     return res
       .status(401)
@@ -918,9 +882,10 @@ app.post('/api/auth/logout', (req, res) => {
 });
 
 // GET /api/products (optionnel: ?category=Audio)
-app.get('/api/products', (req, res) => {
+app.get('/api/products', async (req, res) => {
   try {
-    const products = readProductsWithTimestamps();
+    const result = await query('SELECT * FROM products ORDER BY id');
+    const products = result.rows.map(productFromRow);
     const { category } = req.query;
     if (category) {
       const filtered = products
@@ -943,19 +908,21 @@ app.get('/api/products', (req, res) => {
 });
 
 // GET /api/products/:id
-app.get('/api/products/:id', (req, res) => {
+app.get('/api/products/:id', async (req, res) => {
   try {
-    const products = readProductsWithTimestamps();
-    const product = products.find((p) => p.id === Number(req.params.id));
+    const result = await query('SELECT * FROM products WHERE id = $1 LIMIT 1', [
+      Number(req.params.id),
+    ]);
+    const product = result.rows[0];
     if (!product) return res.status(404).json({ error: 'Produit introuvable.' });
-    res.json(normalizeSaleFields(product));
+    res.json(normalizeSaleFields(productFromRow(product)));
   } catch (err) {
     res.status(500).json({ error: "Impossible de lire le produit." });
   }
 });
 
 // POST /api/products (ajoute un nouveau produit — réservé à l'admin)
-app.post('/api/products', requireAdmin, (req, res) => {
+app.post('/api/products', requireAdmin, async (req, res) => {
   try {
     const { name, category, price, image, description, stock } = req.body || {};
     if (
@@ -970,44 +937,47 @@ app.post('/api/products', requireAdmin, (req, res) => {
       });
     }
 
-    const products = readProductsWithTimestamps();
-    const newId =
-      products.length > 0 ? Math.max(...products.map((p) => p.id)) + 1 : 1;
-
-    const now = new Date().toISOString();
-    const product = {
-      id: newId,
-      name,
-      category,
-      price: Math.round(price * 100) / 100,
-      image:
+    const inserted = await query(
+      `INSERT INTO products
+         (name, category, price, image, description, stock, on_sale, discount_percent)
+       VALUES ($1, $2, $3, $4, $5, $6, FALSE, 0) RETURNING *`,
+      [
+        name,
+        category,
+        Math.round(price * 100) / 100,
         image ||
-        'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&w=600&q=80',
-      description: description || '',
-      stock: Math.max(0, Math.floor(Number(stock) || 0)),
-      onSale: false,
-      discountPercent: 0,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    products.push(product);
-    writeJson(PRODUCTS_FILE, products);
-    res.status(201).json(product);
+          'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&w=600&q=80',
+        description || '',
+        Math.max(0, Math.floor(Number(stock) || 0)),
+      ]
+    );
+    res.status(201).json(normalizeSaleFields(productFromRow(inserted.rows[0])));
   } catch (err) {
     res.status(500).json({ error: "Erreur lors de l'ajout du produit." });
   }
 });
 
 // PUT /api/products/:id (modifie un produit — réservé à l'admin)
-app.put('/api/products/:id', requireAdmin, (req, res) => {
+app.put('/api/products/:id', requireAdmin, async (req, res) => {
   try {
-    const products = readProductsWithTimestamps();
-    const product = products.find((p) => p.id === Number(req.params.id));
-    if (!product) return res.status(404).json({ error: 'Produit introuvable.' });
+    const found = await query('SELECT * FROM products WHERE id = $1 LIMIT 1', [
+      Number(req.params.id),
+    ]);
+    const row = found.rows[0];
+    if (!row) return res.status(404).json({ error: 'Produit introuvable.' });
+    const product = normalizeSaleFields(productFromRow(row));
 
     const { name, category, price, image, description, stock, onSale, discountPercent } =
       req.body || {};
+
+    // Construction dynamique de l'UPDATE (seuls les champs fournis).
+    const updates = [];
+    const values = [];
+    let idx = 1;
+    const push = (column, value) => {
+      updates.push(`${column} = $${idx++}`);
+      values.push(value);
+    };
 
     // Champs optionnels : on ne met à jour que ceux fournis,
     // mais si un price est envoyé il doit rester valide.
@@ -1017,13 +987,15 @@ app.put('/api/products/:id', requireAdmin, (req, res) => {
         return res.status(400).json({ error: 'Le prix doit être un nombre valide (> 0).' });
       }
       product.price = Math.round(parsedPrice * 100) / 100;
+      push('price', product.price);
     }
-    if (name !== undefined) product.name = name;
-    if (category !== undefined) product.category = category;
-    if (image !== undefined) product.image = image;
-    if (description !== undefined) product.description = description;
+    if (name !== undefined) { product.name = name; push('name', name); }
+    if (category !== undefined) { product.category = category; push('category', category); }
+    if (image !== undefined) { product.image = image; push('image', image); }
+    if (description !== undefined) { product.description = description; push('description', description); }
     if (stock !== undefined) {
       product.stock = Math.max(0, Math.floor(Number(stock) || 0));
+      push('stock', product.stock);
     }
 
     // Champs « solde » : onSale (booléen) et discountPercent (entier 0-99).
@@ -1034,6 +1006,7 @@ app.put('/api/products/:id', requireAdmin, (req, res) => {
           .json({ error: 'Le champ onSale doit être un booléen.' });
       }
       product.onSale = onSale;
+      push('on_sale', onSale);
     }
     if (discountPercent !== undefined) {
       const pct = Number(discountPercent);
@@ -1043,42 +1016,109 @@ app.put('/api/products/:id', requireAdmin, (req, res) => {
           .json({ error: 'discountPercent doit être un entier entre 0 et 99.' });
       }
       product.discountPercent = pct;
+      push('discount_percent', pct);
     }
     // Cohérence : pas de % de réduction si la solde est désactivée.
     if (!product.onSale) {
       product.discountPercent = 0;
+      push('discount_percent', 0);
     }
 
     // Horodatage : toute modification du produit rafraîchit updatedAt.
-    product.updatedAt = new Date().toISOString();
-
-    writeJson(PRODUCTS_FILE, products);
-    res.json(product);
+    const updated = await query(
+      `UPDATE products SET ${updates.length > 0 ? updates.join(', ') + ', ' : ''}updated_at = NOW()
+       WHERE id = $${idx} RETURNING *`,
+      [...values, Number(req.params.id)]
+    );
+    res.json(normalizeSaleFields(productFromRow(updated.rows[0])));
   } catch (err) {
     res.status(500).json({ error: "Erreur lors de la modification du produit." });
   }
 });
 
 // DELETE /api/products/:id (supprime un produit — réservé à l'admin)
-app.delete('/api/products/:id', requireAdmin, (req, res) => {
+app.delete('/api/products/:id', requireAdmin, async (req, res) => {
   try {
-    const products = readJson(PRODUCTS_FILE);
-    const index = products.findIndex((p) => p.id === Number(req.params.id));
-    if (index === -1) return res.status(404).json({ error: 'Produit introuvable.' });
-
-    products.splice(index, 1);
-    writeJson(PRODUCTS_FILE, products);
+    const deleted = await query('DELETE FROM products WHERE id = $1', [
+      Number(req.params.id),
+    ]);
+    if (deleted.rowCount === 0) {
+      return res.status(404).json({ error: 'Produit introuvable.' });
+    }
     res.json({ message: 'Produit supprimé.' });
   } catch (err) {
+    // Violation de clé étrangère : le produit figure dans des commandes.
+    if (err && err.code === '23503') {
+      return res.status(409).json({
+        error:
+          'Impossible de supprimer ce produit : il est référencé dans une ou plusieurs commandes.',
+      });
+    }
     res.status(500).json({ error: 'Erreur lors de la suppression du produit.' });
   }
 });
+
+// ---------- Commandes (lecture PostgreSQL) ----------
+// Convertit une ligne « orders » (+ ses order_items) en objet commande
+// attendu par le front et par services/mailer.js.
+function orderFromRow(row, items) {
+  const order = {
+    id: row.id,
+    orderNumber: row.order_number,
+    customer:
+      row.shipping_address && typeof row.shipping_address === 'object'
+        ? row.shipping_address
+        : null,
+    items: (items || []).map((it) => {
+      const item = {
+        id: it.product_id,
+        name: it.product_name,
+        price: Number(it.unit_price),
+        quantity: it.quantity,
+      };
+      if (it.color) item.color = it.color;
+      return item;
+    }),
+    total: Number(row.total_amount),
+    status: row.status,
+    createdAt: isoOrNull(row.created_at),
+  };
+  if (row.user_id !== null && row.user_id !== undefined) order.userId = row.user_id;
+  if (row.email) order.email = row.email;
+  if (row.payment_method) order.paymentMethod = row.payment_method;
+  if (row.tracking_number) order.trackingNumber = row.tracking_number;
+  if (row.estimated_delivery) order.estimatedDelivery = isoOrNull(row.estimated_delivery);
+  if (row.status_updated_at) order.statusUpdatedAt = isoOrNull(row.status_updated_at);
+  return normalizeOrderStatus(order);
+}
+
+// Charge les commandes (filtre SQL optionnel) avec leurs articles,
+// de la plus récente à la plus ancienne.
+async function loadOrdersWithItems(whereSql, params) {
+  const ordersResult = await query(
+    `SELECT * FROM orders ${whereSql || ''} ORDER BY created_at DESC, id DESC`,
+    params || []
+  );
+  const orderIds = ordersResult.rows.map((o) => o.id);
+  const itemsByOrder = new Map();
+  if (orderIds.length > 0) {
+    const itemsResult = await query(
+      'SELECT * FROM order_items WHERE order_id = ANY($1) ORDER BY id',
+      [orderIds]
+    );
+    for (const item of itemsResult.rows) {
+      if (!itemsByOrder.has(item.order_id)) itemsByOrder.set(item.order_id, []);
+      itemsByOrder.get(item.order_id).push(item);
+    }
+  }
+  return ordersResult.rows.map((o) => orderFromRow(o, itemsByOrder.get(o.id) || []));
+}
 
 // GET /api/orders — route protégée :
 // - staff (superadmin ou permission « sales ») : toutes les commandes ;
 // - client authentifié (Bearer) : uniquement ses propres commandes ;
 // - sans session valide : 401.
-app.get('/api/orders', (req, res) => {
+app.get('/api/orders', async (req, res) => {
   try {
     const session = getSession(req);
     const isStaff =
@@ -1087,20 +1127,19 @@ app.get('/api/orders', (req, res) => {
         (Array.isArray(session.permissions) &&
           session.permissions.includes('sales')));
     if (isStaff) {
-      return res.json(readJson(ORDERS_FILE).map(normalizeOrderStatus));
+      return res.json(await loadOrdersWithItems());
     }
-    const client = getClient(req);
+    const client = await getClient(req);
     if (!client) {
       return res
         .status(401)
         .json({ error: 'Authentification requise pour consulter les commandes.' });
     }
-    const orders = readJson(ORDERS_FILE);
-    res.json(
-      orders
-        .filter((o) => orderBelongsToClient(o, client))
-        .map(normalizeOrderStatus)
+    const orders = await loadOrdersWithItems(
+      'WHERE user_id = $1 OR LOWER(email) = LOWER($2)',
+      [client.id, client.email]
     );
+    res.json(orders);
   } catch (err) {
     res.status(500).json({ error: "Impossible de lire les commandes." });
   }
@@ -1109,18 +1148,18 @@ app.get('/api/orders', (req, res) => {
 // GET /api/orders/my-orders — espace client : commandes du client connecté,
 // triées de la plus récente à la plus ancienne. Réservé aux clients
 // authentifiés (Bearer) : sans token valide → 401.
-app.get('/api/orders/my-orders', (req, res) => {
+app.get('/api/orders/my-orders', async (req, res) => {
   try {
-    const client = getClient(req);
+    const client = await getClient(req);
     if (!client) {
       return res
         .status(401)
         .json({ error: 'Authentification requise pour consulter vos commandes.' });
     }
-    const orders = readJson(ORDERS_FILE)
-      .filter((o) => orderBelongsToClient(o, client))
-      .map(normalizeOrderStatus)
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const orders = await loadOrdersWithItems(
+      'WHERE user_id = $1 OR LOWER(email) = LOWER($2)',
+      [client.id, client.email]
+    );
     res.json(orders);
   } catch (err) {
     res.status(500).json({ error: 'Impossible de lire vos commandes.' });
@@ -1130,7 +1169,7 @@ app.get('/api/orders/my-orders', (req, res) => {
 // GET /api/orders/:id — détail d'une commande.
 // Accessible uniquement : au client propriétaire de la commande (userId ou
 // e-mail du checkout) ou au staff (superadmin / permission « sales »).
-app.get('/api/orders/:id', (req, res) => {
+app.get('/api/orders/:id', async (req, res) => {
   try {
     const session = getSession(req);
     const isStaff =
@@ -1138,19 +1177,25 @@ app.get('/api/orders/:id', (req, res) => {
       (session.role === 'superadmin' ||
         (Array.isArray(session.permissions) &&
           session.permissions.includes('sales')));
-    const client = getClient(req);
+    const client = await getClient(req);
     if (!isStaff && !client) {
       return res
         .status(401)
         .json({ error: 'Authentification requise pour consulter cette commande.' });
     }
 
-    const order = readJson(ORDERS_FILE)
-      .map(normalizeOrderStatus)
-      .find((o) => o.id === Number(req.params.id));
+    const orders = await loadOrdersWithItems('WHERE id = $1', [
+      Number(req.params.id),
+    ]);
+    const order = orders[0];
     if (!order) return res.status(404).json({ error: 'Commande introuvable.' });
 
-    if (!isStaff && !orderBelongsToClient(order, client)) {
+    if (
+      !isStaff &&
+      order.userId !== client.id &&
+      !(order.customer &&
+        String(order.customer.email || '').toLowerCase() === client.email)
+    ) {
       return res
         .status(403)
         .json({ error: 'Cette commande ne vous appartient pas.' });
@@ -1167,11 +1212,13 @@ app.get('/api/orders/:id', (req, res) => {
 // généré automatiquement « TRK-YYYY-XXXX » si le passage à « Expédiée » n'en
 // fournit pas), estimatedDelivery (facultatif, date ISO).
 // La mise à jour est immédiatement visible dans le suivi de l'espace client.
-app.put('/api/orders/:id/status', requirePermission('sales'), (req, res) => {
+app.put('/api/orders/:id/status', requirePermission('sales'), async (req, res) => {
   try {
-    const orders = readJson(ORDERS_FILE);
-    const order = orders.map(normalizeOrderStatus).find((o) => o.id === Number(req.params.id));
-    if (!order) return res.status(404).json({ error: 'Commande introuvable.' });
+    const found = await query('SELECT * FROM orders WHERE id = $1 LIMIT 1', [
+      Number(req.params.id),
+    ]);
+    const row = found.rows[0];
+    if (!row) return res.status(404).json({ error: 'Commande introuvable.' });
 
     const { status, trackingNumber, estimatedDelivery } = req.body || {};
     if (!ORDER_STATUSES.includes(status)) {
@@ -1180,31 +1227,36 @@ app.put('/api/orders/:id/status', requirePermission('sales'), (req, res) => {
       });
     }
 
-    order.status = status;
-
     // Numéro de suivi : saisie libre bornée, ou génération automatique à
     // l'expédition si aucun numéro n'est fourni.
+    let tracking = row.tracking_number;
     if (trackingNumber !== undefined) {
-      const safeTracking = boundedText(trackingNumber, 60);
-      if (safeTracking) order.trackingNumber = safeTracking;
-      else delete order.trackingNumber;
+      tracking = boundedText(trackingNumber, 60) || null;
     }
-    if (status === 'Expédiée' && !order.trackingNumber) {
-      order.trackingNumber = generateTrackingNumber();
+    if (status === 'Expédiée' && !tracking) {
+      tracking = generateTrackingNumber();
     }
 
-    // Date de livraison estimée : date ISO valide facultative.
+    let estimated = row.estimated_delivery;
     if (estimatedDelivery !== undefined) {
       const parsed = new Date(estimatedDelivery);
       if (Number.isNaN(parsed.getTime())) {
         return res.status(400).json({ error: 'estimatedDelivery invalide (ISO attendu).' });
       }
-      order.estimatedDelivery = parsed.toISOString();
+      estimated = parsed;
     }
 
-    order.statusUpdatedAt = new Date().toISOString();
-    writeJson(ORDERS_FILE, orders);
-    res.json(order);
+    await query(
+      `UPDATE orders
+       SET status = $1, tracking_number = $2, estimated_delivery = $3, status_updated_at = NOW()
+       WHERE id = $4`,
+      [status, tracking, estimated, Number(req.params.id)]
+    );
+
+    const orders = await loadOrdersWithItems('WHERE id = $1', [
+      Number(req.params.id),
+    ]);
+    res.json(orders[0]);
   } catch (err) {
     res.status(500).json({ error: 'Erreur lors de la mise à jour du statut.' });
   }
@@ -1238,17 +1290,6 @@ function normalizeOrderStatus(order) {
   return order;
 }
 
-// Une commande appartient-elle au client fourni (userId direct ou e-mail
-// du client transmis au checkout) ?
-function orderBelongsToClient(order, client) {
-  if (!order || !client) return false;
-  if (order.userId === client.id) return true;
-  return !!(
-    order.customer &&
-    String(order.customer.email || '').toLowerCase() === client.email
-  );
-}
-
 // Génère un numéro de suivi transporteur lisible : « TRK-2026-XXXX ».
 function generateTrackingNumber() {
   const year = new Date().getFullYear();
@@ -1265,11 +1306,10 @@ const ALLOWED_PAYMENT_METHODS = ['apple_pay', 'google_pay', 'klarna', 'card'];
 // Génère un numéro de commande unique et lisible : « TS-2026-XXXX »
 // (XXXX = 4 chiffres aléatoires). On boucle jusqu'à obtenir un numéro
 // non présent parmi les commandes existantes (collision très improbable).
-function generateOrderNumber(existingOrders) {
+async function generateOrderNumber() {
   const year = new Date().getFullYear();
-  const used = new Set(
-    existingOrders.map((o) => o.orderNumber).filter(Boolean)
-  );
+  const result = await query('SELECT order_number FROM orders');
+  const used = new Set(result.rows.map((r) => r.order_number).filter(Boolean));
   let candidate;
   do {
     const suffix = String(Math.floor(1000 + Math.random() * 9000)); // 1000-9999
@@ -1279,7 +1319,7 @@ function generateOrderNumber(existingOrders) {
 }
 
 // POST /api/orders
-app.post('/api/orders', (req, res) => {
+app.post('/api/orders', async (req, res) => {
   try {
     const { items, customer, paymentMethod } = req.body || {};
 
@@ -1337,11 +1377,17 @@ app.post('/api/orders', (req, res) => {
       };
     }
 
-    const products = readJson(PRODUCTS_FILE);
+    // Lecture des produits en base (requête paramétrée).
+    const productIds = items.map((it) => Number(it.id));
+    const productsResult = await query(
+      'SELECT * FROM products WHERE id = ANY($1)',
+      [productIds]
+    );
+    const productsById = new Map(productsResult.rows.map((p) => [p.id, p]));
     const orderItems = [];
 
     for (const item of items) {
-      const product = products.find((p) => p.id === Number(item.id));
+      const product = productsById.get(Number(item.id));
       if (!product) {
         return res
           .status(400)
@@ -1356,7 +1402,7 @@ app.post('/api/orders', (req, res) => {
       const orderItem = {
         id: product.id,
         name: product.name,
-        price: effectivePrice(product), // prix soldé si solde active
+        price: effectivePrice(productFromRow(product)), // prix soldé si solde active
         quantity,
       };
       // Couleur choisie (variante) transmise par le front ; tolérante aux
@@ -1365,46 +1411,95 @@ app.post('/api/orders', (req, res) => {
       orderItems.push(orderItem);
     }
 
-    // Décrément du stock
-    for (const item of orderItems) {
-      const product = products.find((p) => p.id === item.id);
-      product.stock -= item.quantity;
-      // Toute modification du stock rafraîchit updatedAt (tri « Dernière mise à jour »).
-      product.updatedAt = new Date().toISOString();
-    }
-    writeJson(PRODUCTS_FILE, products);
-
     const total = orderItems.reduce(
       (sum, it) => sum + it.price * it.quantity,
       0
     );
 
-    const client = getClient(req);
-    const orders = readJson(ORDERS_FILE);
+    const client = await getClient(req);
+    const orderNumber = await generateOrderNumber();
     const createdAt = new Date();
     // Date de livraison estimée affichée dans le suivi client (checkout).
     const estimatedDelivery = new Date(
       createdAt.getTime() + ESTIMATED_DELIVERY_DAYS * 24 * 60 * 60 * 1000
-    ).toISOString();
-    const order = {
-      id: Date.now(),
-      // Numéro de commande unique affiché au client et dans l'e-mail :
-      // « TS-2026-XXXX » (généré ci-dessus, garanti sans doublon).
-      orderNumber: generateOrderNumber(orders),
-      customer: safeCustomer,
-      // Lien vers le client authentifié (facilite « mes commandes » côté GET).
-      ...(client ? { userId: client.id } : {}),
-      items: orderItems,
-      ...(safePaymentMethod ? { paymentMethod: safePaymentMethod } : {}),
-      total: Math.round(total * 100) / 100,
-      // Statut initial officiel du cycle de vie (suivi côté espace client).
-      status: 'En cours de traitement',
-      estimatedDelivery,
-      createdAt: createdAt.toISOString(),
-    };
+    );
 
-    orders.push(order);
-    writeJson(ORDERS_FILE, orders);
+    // Transaction PostgreSQL : insertion de la commande, de ses articles,
+    // puis décrément du stock (conditionnel : jamais de stock négatif,
+    // même en cas de requêtes simultanées).
+    const dbClient = await pool.connect();
+    let insertedOrder;
+    try {
+      await dbClient.query('BEGIN');
+
+      const orderResult = await dbClient.query(
+        `INSERT INTO orders
+           (order_number, user_id, email, shipping_address, payment_method,
+            total_amount, status, estimated_delivery)
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6, 'En cours de traitement', $7)
+         RETURNING *`,
+        [
+          orderNumber,
+          client ? client.id : null,
+          safeCustomer ? String(safeCustomer.email || '') : '',
+          safeCustomer ? JSON.stringify(safeCustomer) : null,
+          safePaymentMethod,
+          Math.round(total * 100) / 100,
+          estimatedDelivery,
+        ]
+      );
+      insertedOrder = orderResult.rows[0];
+
+      for (const it of orderItems) {
+        await dbClient.query(
+          `INSERT INTO order_items
+             (order_id, product_id, product_name, quantity, unit_price, color)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [
+            insertedOrder.id,
+            it.id,
+            it.name,
+            it.quantity,
+            it.price,
+            it.color || null,
+          ]
+        );
+        const stockResult = await dbClient.query(
+          `UPDATE products SET stock = stock - $1, updated_at = NOW()
+           WHERE id = $2 AND stock >= $1`,
+          [it.quantity, it.id]
+        );
+        if (stockResult.rowCount === 0) {
+          const stockErr = new Error(
+            `Stock insuffisant pour « ${it.name} ».`
+          );
+          stockErr.statusCode = 400;
+          throw stockErr;
+        }
+      }
+
+      await dbClient.query('COMMIT');
+    } catch (txErr) {
+      await dbClient.query('ROLLBACK').catch(() => {});
+      if (txErr && txErr.statusCode === 400) {
+        return res.status(400).json({ error: txErr.message });
+      }
+      throw txErr;
+    } finally {
+      dbClient.release();
+    }
+
+    // Objet commande au format attendu par le front (et le mailer).
+    const order = orderFromRow(
+      insertedOrder,
+      orderItems.map((it) => ({
+        product_id: it.id,
+        product_name: it.name,
+        unit_price: it.price,
+        quantity: it.quantity,
+        color: it.color || null,
+      }))
+    );
 
     res.status(201).json(order);
 
@@ -1454,6 +1549,18 @@ Object.entries(STATIC_PAGE_ALIASES).forEach(([route, file]) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`Serveur TechShop démarré sur http://localhost:${PORT}`);
-});
+// Démarrage : initialise le schéma PostgreSQL (création des tables si
+// besoin + seed du catalogue et du compte admin), puis écoute le port.
+initDb()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`Serveur TechShop démarré sur http://localhost:${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error(
+      '[db] Initialisation PostgreSQL impossible :',
+      err && err.stack ? err.stack : err
+    );
+    process.exit(1);
+  });

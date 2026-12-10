@@ -1,23 +1,22 @@
 # HANDOFF — TechShop
 
 ## 1) Objectif actuel
-Préparation mise en ligne — pages légales + configuration d'hébergement : TERMINÉ.
+Correctif 500 `/api/products` en production (Docker/Render) : TERMINÉ.
 
 ## 2) Ce qui vient d'être fait + fichiers modifiés
-- **Pages légales créées** (même header/footer/CSS `info.css` que `retours.html`) : `public/mentions-legales.html` (éditeur, hébergeur, contact, PI avec champs `[À COMPLÉTER]`), `public/cgv.html` (7 articles : prix, commande, paiement, livraison, rétractation 14/30 j, garanties, litiges), `public/confidentialite.html` (RGPD : données, cookies/localStorage, conservation, droits).
-- **Footers mis à jour** : `index.html`, `livraison.html`, `paiement-securise.html`, `retours.html`, `reviews.html`, `support.html` → liens Mentions légales / CGV / Confidentialité ajoutés.
-- **`server.js`** : middleware d'en-têtes de sécurité (nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, HSTS si production) ; `PORT = process.env.PORT || 3000` déjà présent.
-- **`package.json`** : ajout `"engines": { "node": ">=18.0.0" }` (script `start` déjà présent).
-- **Fichiers hébergement créés** : `ecosystem.config.js` (PM2), `Dockerfile` (node:18-alpine, USER node, volume `data/` conseillé), `.dockerignore`.
+- **`server.js`** : `ensureDataFiles()` (crée `data/`, `products.json`, `orders.json` au démarrage) désormais protégé par try/catch (ne fait plus planter le démarrage si FS en lecture seule) ; `readProductsWithTimestamps()` tolère fichier absent/JSON corrompu/non-tableau (log + catalogue vide au lieu de 500) ; le catch de `GET /api/products` journalise la stack complète (`err.stack`).
+- **`.dockerignore`** : `data` exclu mais `!data/products.json` réinclu (dernière règle gagne sous Docker) → l'image embarque un catalogue peuplé ; users/orders/tickets/admins restent hors image.
+- **`Dockerfile`** : commentaires mis à jour (catalogue inclus dans l'image, volume conseillé pour la persistance). `chown -R node:node /app` déjà présent ; `public/` bien copié via `COPY . .`.
 
 ## 3) Commandes / tests qui fonctionnent
-- `node --check server.js` + `node --check ecosystem.config.js` : OK ; `package.json` JSON valide.
-- Aucun chemin absolu `C:\...` codé en dur dans le projet.
-- Serveur démarré : `/mentions-legales.html`, `/cgv.html`, `/confidentialite.html`, `/index.html` → **200 OK** avec `X-Content-Type-Options: nosniff`.
-- Balises HTML équilibrées sur les 3 nouvelles pages (section/ul/main/footer).
+- `node --check server.js` : OK.
+- Test live cas normal : `GET /api/products` → **200**, 10 produits.
+- Test live JSON corrompu : `GET /api/products` → **200**, 0 produit, stack complète dans stderr.
+- `data/products.json` restauré après tests (10 produits, valide).
+- Docker non installé localement : build de l'image non testé ici.
 
 ## 4) Prochaine étape exacte
-Remplir les champs `[À COMPLÉTER]` de `public/mentions-legales.html` (identité, SIRET, hébergeur, e-mail), puis déployer (Render/Railway : `npm start` ; VPS : `pm2 start ecosystem.config.js` ; conteneur : `docker build -t techshop .`).
+Pousser et redéployer sur Render (`git push` / rebuild du service) puis vérifier que `GET /api/products` renvoie 200 avec le catalogue ; envisager un Disk Render monté sur `/app/data` pour la persistance des commandes.
 
 ## Dernière demande
-Ajouter les pages légales (mentions, CGV, confidentialité/RGPD), les liens footer et la configuration d'hébergement (PORT, engines, PM2, Docker, en-têtes de sécurité) sans changer le design.
+Corriger le 500 de `GET /api/products` en prod Docker/Render : données créées/peuplées au démarrage, `.dockerignore`/`Dockerfile` vérifiés, `console.error` détaillé, `node --check`.

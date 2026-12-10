@@ -4,7 +4,13 @@ npm-debug.log
 .gitignore
 .env
 .env.example
+# Données locales : on exclut tout SAUF le catalogue produits, afin que
+# l'image contienne un catalogue peuplé dès le premier démarrage
+# (Docker : la dernière règle correspondant au chemin gagne, donc
+# !data/products.json réinclut ce fichier précis). Les autres données
+# (users, orders, tickets, admins) restent hors de l'image.
 data
+!data/products.json
 *.bat
 HANDOFF.md
 .clinerules

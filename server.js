@@ -45,6 +45,33 @@ function writeJson(file, data) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
 }
 
+// Garantit la présence du dossier data/ et de ses fichiers de données.
+// En Docker/production, data/ peut être absent (volume non monté, système
+// de fichiers éphémère type Render) : sans ce garde, la lecture du
+// catalogue échouerait avec une erreur ENOENT (500 → « Impossible de
+// charger le catalogue »). Le catalogue « peuplé » est fourni par l'image
+// (.dockerignore réinclut data/products.json) ; ce garde ne crée que le
+// fichier vide en dernier recours. Même convention que ensureAdminsFile().
+function ensureDataFiles() {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+  if (!fs.existsSync(PRODUCTS_FILE)) {
+    writeJson(PRODUCTS_FILE, []);
+  }
+  if (!fs.existsSync(ORDERS_FILE)) {
+    writeJson(ORDERS_FILE, []);
+  }
+}
+// Ne jamais faire planter le démarrage si data/ ne peut pas être écrit
+// (ex. système de fichiers en lecture seule) : la route /api/products
+// renverra alors une erreur propre et la stack sera journalisée.
+try {
+  ensureDataFiles();
+} catch (err) {
+  console.error('[data] Impossible de préparer data/ au démarrage :', err);
+}
+
 // Normalisation des champs « solde » d'un produit :
 // - onSale : booléen (false par défaut)
 // - discountPercent : entier 0-99 (0 par défaut)
@@ -92,8 +119,25 @@ function ensureTimestamps(products) {
 }
 
 // Lecture des produits avec garantie d'horodatage + persistance de la migration.
+// Tolérant aux fichiers absents ou corrompus : au lieu de propager une
+// exception (500 sur /api/products), on journalise l'erreur détaillée et on
+// retombe sur un catalogue vide pour que la boutique reste consultable.
 function readProductsWithTimestamps() {
-  const products = readJson(PRODUCTS_FILE);
+  let products;
+  try {
+    products = readJson(PRODUCTS_FILE);
+  } catch (err) {
+    console.error(
+      '[products] Fichier illisible ou JSON invalide (%s) : %s',
+      PRODUCTS_FILE,
+      err && err.stack ? err.stack : err
+    );
+    return [];
+  }
+  if (!Array.isArray(products)) {
+    console.error('[products] Contenu inattendu (pas un tableau) :', PRODUCTS_FILE);
+    return [];
+  }
   if (ensureTimestamps(products)) {
     writeJson(PRODUCTS_FILE, products);
   }
@@ -885,6 +929,12 @@ app.get('/api/products', (req, res) => {
     }
     res.json(products.map(normalizeSaleFields));
   } catch (err) {
+    // Journalise l'erreur complète côté serveur (stack incluse) pour
+    // faciliter le diagnostic en production, sans fuite de détails client.
+    console.error(
+      '[products] Échec de lecture du catalogue :',
+      err && err.stack ? err.stack : err
+    );
     res.status(500).json({ error: "Impossible de lire les produits." });
   }
 });

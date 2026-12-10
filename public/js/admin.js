@@ -16,8 +16,10 @@ let editingProductId = null;
 let openTicketId = null;
 
 // Correspondance onglet → permission requise
-const TAB_PERMISSIONS = { products: 'products', sales: 'sales', support: 'support' };
-const ALL_TABS = ['products', 'sales', 'support', 'team'];
+const TAB_PERMISSIONS = { products: 'products', sales: 'sales', orders: 'sales', support: 'support' };
+const ALL_TABS = ['products', 'sales', 'orders', 'support', 'team'];
+// Commande ouverte dans le panneau de détail (null = aucune)
+let openOrderId = null;
 
 /* ---------- Session ---------- */
 
@@ -140,6 +142,7 @@ function activateTab(name) {
     // Chargement différé des données de l'onglet actif
     if (name === 'products') loadProducts();
     if (name === 'sales') loadSales();
+    if (name === 'orders') loadOrders();
     if (name === 'support') loadTickets();
     if (name === 'team') loadUsers();
 }
@@ -218,6 +221,13 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('ticket-detail-close').addEventListener('click', function () {
         openTicketId = null;
         document.getElementById('ticket-detail').hidden = true;
+    });
+
+    // --- Détail d'une commande : enregistrer / fermer -----------------------
+    document.getElementById('order-save').addEventListener('click', saveOrderStatus);
+    document.getElementById('order-detail-close').addEventListener('click', function () {
+        openOrderId = null;
+        document.getElementById('order-detail').hidden = true;
     });
 
     // --- Formulaire « Équipe & Accès » : création d'un compte --------------
@@ -489,6 +499,131 @@ function toggleSaleEditor(row, product) {
     });
 
     percentInput.focus();
+}
+
+/* ---------- Commandes (suivi client) ---------- */
+
+// Classe CSS du badge de statut d'une commande (styles dans admin.css).
+function orderStatusClass(status) {
+    if (status === 'Livrée') return 'order-status-delivered';
+    if (status === 'Expédiée') return 'order-status-shipped';
+    if (status === 'Annulée') return 'order-status-cancelled';
+    if (status === 'En attente') return 'order-status-pending';
+    return 'order-status-processing';
+}
+
+// Charge et affiche la liste des commandes (permission 'sales').
+// GET /api/orders renvoie toutes les commandes au staff, déjà triées
+// par le backend dans l'ordre d'insertion : on les affiche de la plus
+// récente à la plus ancienne.
+async function loadOrders() {
+    const tbody = document.getElementById('orders-tbody');
+    try {
+        const response = await apiFetch('/api/orders');
+        const orders = await response.json();
+
+        tbody.innerHTML = '';
+
+        if (!Array.isArray(orders) || orders.length === 0) {
+            const row = document.createElement('tr');
+            row.innerHTML = '<td colspan="6" style="text-align: center;">Aucune commande pour le moment</td>';
+            tbody.appendChild(row);
+            return;
+        }
+
+        // Les commandes les plus récentes d'abord.
+        orders.slice()
+            .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+            .forEach(order => {
+                const row = document.createElement('tr');
+                const date = new Date(order.createdAt);
+                const formattedDate = date.toLocaleDateString('fr-FR', {
+                    day: '2-digit', month: '2-digit', year: 'numeric',
+                    hour: '2-digit', minute: '2-digit'
+                });
+                const customer = order.customer || {};
+                const customerLabel = customer.name
+                    ? `${escapeHtml(customer.name)}<br><small>${escapeHtml(customer.email || '')}</small>`
+                    : `<small>${escapeHtml(customer.email || 'Anonyme')}</small>`;
+                const statusLabel = escapeHtml(order.status || '—');
+                row.innerHTML = `
+                    <td>${escapeHtml(order.orderNumber || '#' + order.id)}</td>
+                    <td>${formattedDate}</td>
+                    <td>${customerLabel}</td>
+                    <td>${Number(order.total).toFixed(2)}</td>
+                    <td><span class="order-status-badge ${orderStatusClass(order.status)}">${statusLabel}</span></td>
+                    <td class="admin-actions">
+                        <button type="button" class="btn btn-ghost btn-small" data-action="open-order">Gérer</button>
+                    </td>
+                `;
+                row.querySelector('[data-action="open-order"]').addEventListener('click', () => openOrderEditor(order));
+                tbody.appendChild(row);
+            });
+    } catch (error) {
+        console.error('Erreur lors du chargement des commandes:', error);
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">Erreur de chargement</td></tr>';
+    }
+}
+
+// Ouvre le panneau d'édition et le pré-remplit avec la commande choisie.
+function openOrderEditor(order) {
+    openOrderId = order.id;
+    document.getElementById('order-detail').hidden = false;
+    document.getElementById('order-detail-title').textContent =
+        `Commande ${order.orderNumber || '#' + order.id}`;
+    const customer = order.customer || {};
+    document.getElementById('order-detail-meta').textContent =
+        `${customer.name || 'Client'}${customer.email ? ' <' + customer.email + '>' : ''} — ` +
+        `passée le ${new Date(order.createdAt).toLocaleString('fr-FR')}` +
+        (order.trackingNumber ? ` — suivi : ${order.trackingNumber}` : '');
+    document.getElementById('order-status').value = order.status || 'En cours de traitement';
+    document.getElementById('order-tracking').value = order.trackingNumber || '';
+    // Le champ date attend le format YYYY-MM-DD.
+    document.getElementById('order-estimated').value = order.estimatedDelivery
+        ? String(order.estimatedDelivery).slice(0, 10)
+        : '';
+    const error = document.getElementById('order-detail-error');
+    error.hidden = true;
+    error.textContent = '';
+    document.getElementById('order-detail').scrollIntoView({ behavior: 'smooth' });
+}
+
+// Enregistre statut / n° de suivi / livraison estimée
+// (PUT /api/orders/:id/status). Le client voit la mise à jour immédiatement
+// dans le suivi de son espace client.
+async function saveOrderStatus() {
+    if (openOrderId === null) return;
+    const error = document.getElementById('order-detail-error');
+    error.hidden = true;
+
+    const estimated = document.getElementById('order-estimated').value;
+    const payload = {
+        status: document.getElementById('order-status').value,
+        trackingNumber: document.getElementById('order-tracking').value.trim(),
+    };
+    if (estimated) payload.estimatedDelivery = estimated;
+
+    try {
+        const response = await apiFetch(`/api/orders/${openOrderId}/status`, {
+            method: 'PUT',
+            body: JSON.stringify(payload)
+        });
+
+        if (response.ok) {
+            alert('Commande mise à jour — le suivi client est à jour.');
+            openOrderId = null;
+            document.getElementById('order-detail').hidden = true;
+            loadOrders();
+        } else {
+            const result = await response.json().catch(() => ({}));
+            error.textContent = result.error || 'Erreur lors de la mise à jour.';
+            error.hidden = false;
+        }
+    } catch (e) {
+        console.error('Erreur lors de la mise à jour de la commande:', e);
+        error.textContent = 'Erreur réseau lors de la mise à jour.';
+        error.hidden = false;
+    }
 }
 
 /* ---------- Tickets support ---------- */

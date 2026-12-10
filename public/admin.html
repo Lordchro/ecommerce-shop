@@ -104,6 +104,7 @@
                 <nav class="admin-tabs" id="admin-tabs" role="tablist" aria-label="Sections de l'administration">
                     <button type="button" class="admin-tab" data-tab="products" role="tab" aria-selected="false" hidden>📦 Produits</button>
                     <button type="button" class="admin-tab" data-tab="sales" role="tab" aria-selected="false" hidden>🏷️ Soldes</button>
+                    <button type="button" class="admin-tab" data-tab="orders" role="tab" aria-selected="false" hidden>🧾 Commandes</button>
                     <button type="button" class="admin-tab" data-tab="support" role="tab" aria-selected="false" hidden>🎧 Tickets Support</button>
                     <button type="button" class="admin-tab" data-tab="team" role="tab" aria-selected="false" hidden>👥 Équipe &amp; Accès</button>
                 </nav>
@@ -196,6 +197,63 @@
                             <!-- Les lignes seront affichées ici -->
                         </tbody>
                     </table>
+                </section>
+            </div>
+
+            <!-- ==================== ONGLET COMMANDES ==================== -->
+            <div class="admin-tab-panel" id="tab-orders" hidden>
+                <section class="admin-section">
+                    <h3>Suivi des commandes</h3>
+                    <p class="admin-tab-hint">
+                        Modifiez le statut d'une commande : la mise à jour est
+                        immédiatement visible dans le suivi de l'espace client.
+                        Un numéro de suivi est généré automatiquement à
+                        l'expédition s'il n'est pas renseigné.
+                    </p>
+                    <table id="orders-table">
+                        <thead>
+                            <tr>
+                                <th>N°</th>
+                                <th>Date</th>
+                                <th>Client</th>
+                                <th>Total (€)</th>
+                                <th>Statut</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orders-tbody">
+                            <!-- Les commandes seront affichées ici -->
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- Édition du statut / suivi / date estimée d'une commande -->
+                <section class="admin-section" id="order-detail" hidden>
+                    <h3 id="order-detail-title">Commande</h3>
+                    <p class="admin-tab-hint" id="order-detail-meta"></p>
+                    <div class="form-group">
+                        <label for="order-status">Statut</label>
+                        <select id="order-status">
+                            <option value="En attente">En attente</option>
+                            <option value="En cours de traitement">En cours de traitement</option>
+                            <option value="Expédiée">Expédiée</option>
+                            <option value="Livrée">Livrée</option>
+                            <option value="Annulée">Annulée</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="order-tracking">N° de suivi (facultatif — généré auto à l'expédition)</label>
+                        <input type="text" id="order-tracking" maxlength="60" placeholder="TRK-2026-1234">
+                    </div>
+                    <div class="form-group">
+                        <label for="order-estimated">Livraison estimée (facultatif)</label>
+                        <input type="date" id="order-estimated">
+                    </div>
+                    <p class="admin-login-error" id="order-detail-error" role="alert" hidden></p>
+                    <div class="admin-actions">
+                        <button type="button" class="btn btn-primary" id="order-save">💾 Enregistrer</button>
+                        <button type="button" class="btn btn-ghost" id="order-detail-close">Fermer</button>
+                    </div>
                 </section>
             </div>
 

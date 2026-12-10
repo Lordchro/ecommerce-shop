@@ -21,7 +21,7 @@
       }
     ],
     "total": 399.9,
-    "status": "confirmed",
+    "status": "En cours de traitement",
     "createdAt": "2026-12-06T02:14:11.785Z"
   },
   {
@@ -36,7 +36,7 @@
       }
     ],
     "total": 1274.99,
-    "status": "confirmed",
+    "status": "En cours de traitement",
     "createdAt": "2026-12-06T19:49:32.690Z"
   }
 ]

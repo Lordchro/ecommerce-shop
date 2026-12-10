@@ -312,7 +312,8 @@ ul { list-style: none; }
 }
 .co-reassure-soft { margin-top: 2px; opacity: .85; }
 
-/* Rangée de badges de paiement */
+/* Rangée de badges de paiement : 4 boutons cliquables, une seule rangée
+   centrée (desktop et mobile). */
 .co-payments {
   margin-top: 18px;
   display: flex;
@@ -323,11 +324,11 @@ ul { list-style: none; }
 .co-badge {
   height: 34px;
   min-width: 54px;
-  padding: 0 10px;
+  padding: 0 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   background: var(--co-surface);
   border: 1px solid var(--co-border);
   border-radius: 6px;
@@ -335,16 +336,23 @@ ul { list-style: none; }
   font-weight: 700;
   letter-spacing: .01em;
   color: var(--co-text);
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
 }
-/* MB WAY centré sur sa propre rangée (passe à la ligne) */
-.co-badge-mbway-row { flex-basis: 100%; display: flex; justify-content: center; }
-.co-badge-mbway-row .co-badge-mbway { color: #005ca9; }
+.co-badge:hover { border-color: #b9b2a8; }
+.co-badge:focus-visible {
+  outline: 2px solid var(--co-cta);
+  outline-offset: 2px;
+}
+/* État sélectionné : bordure + anneau sombres bien visibles, y compris sur
+   les badges colorés (Klarna rose, etc.). */
+.co-badge.is-selected {
+  border-color: var(--co-cta);
+  box-shadow: 0 0 0 2px var(--co-cta), 0 2px 6px rgba(15, 23, 42, .14);
+}
 
 /* Couleurs / traitements par marque (100 % CSS) */
-.co-badge-amex { background: #2e77bc; border-color: #2e77bc; }
-.co-badge-amex span { color: #fff; letter-spacing: .06em; }
 .co-badge-apple { color: #000; font-weight: 600; }
-.co-badge-bancontact { color: #00539b; }
 .co-badge-gpay b { font-weight: 700; }
 .gp-b { color: #4285f4; }
 .gp-r { color: #ea4335; }
@@ -353,18 +361,17 @@ ul { list-style: none; }
 .co-badge-klarna { background: #ffb3c7; border-color: #ffb3c7; }
 .co-badge-klarna span { color: #17120f; }
 
-/* Mastercard : deux cercles qui se chevauchent */
-.co-badge-mc { position: relative; min-width: 54px; }
+/* Mastercard : deux cercles qui se chevauchent + libellé texte */
+.co-badge-mc { min-width: 54px; }
 .mc-circle {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  position: absolute;
-  top: 50%;
-  margin-top: -9px;
+  flex-shrink: 0;
 }
-.mc-left { left: 12px; background: #eb001b; }
-.mc-right { left: 24px; background: #f79e1b; mix-blend-mode: multiply; }
+.mc-left { background: #eb001b; }
+.mc-right { background: #f79e1b; mix-blend-mode: multiply; margin-left: -7px; }
+.co-badge-mc-text { white-space: nowrap; }
 
 /* Respect de la préférence de mouvement réduit */
 @media (prefers-reduced-motion: reduce) {

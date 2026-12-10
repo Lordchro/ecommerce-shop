@@ -1,0 +1,165 @@
+/* ==========================================================================
+   TechShop — confirmation.css
+   Écran de confirmation de commande (confirmation.html) — styles spécifiques
+   complétant la charte de checkout.css (variables --co-* réutilisées :
+   fond crème, carte blanche, CTA noir). Mobile-first, centré desktop.
+   ========================================================================== */
+
+/* ----------------------------- Carte principale ----------------------------- */
+.cf-main {
+  /* Léger espace vertical supplémentaire autour de la carte */
+  padding-top: 40px;
+}
+
+.cf-card {
+  background: var(--co-surface);
+  border: 1px solid var(--co-border);
+  border-radius: 14px;
+  padding: 32px 24px;
+  text-align: center;
+}
+
+/* ----------------------------- Icône de validation ----------------------------- */
+.cf-check {
+  display: inline-flex;
+  margin-bottom: 16px;
+}
+.cf-check-circle {
+  stroke: #1a7f4b;              /* vert réassurance, même teinte que .is-success */
+  stroke-width: 3;
+}
+.cf-check-mark {
+  stroke: #1a7f4b;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Variante dégradée (aucune commande retrouvée) : gris discret */
+.cf-check--muted { color: var(--co-muted); }
+
+/* ----------------------------- Titres & textes ----------------------------- */
+.cf-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  margin-bottom: 8px;
+}
+.cf-subtitle {
+  color: var(--co-muted);
+  font-size: .92rem;
+  margin-bottom: 24px;
+}
+
+.cf-section-title {
+  font-size: .95rem;
+  font-weight: 700;
+  text-align: left;
+  margin: 24px 0 10px;
+}
+
+/* ----------------------------- Métadonnées de commande ----------------------------- */
+.cf-meta {
+  text-align: left;
+  border: 1px solid var(--co-border);
+  border-radius: var(--co-radius);
+  padding: 6px 14px;
+  font-size: .9rem;
+}
+.cf-meta-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+}
+.cf-meta-row + .cf-meta-row { border-top: 1px solid var(--co-border); }
+.cf-meta-row dt { color: var(--co-muted); font-weight: 600; }
+.cf-meta-row dd { font-weight: 600; text-align: right; word-break: break-word; }
+.cf-order-number {
+  font-family: "Consolas", "Courier New", monospace;
+  letter-spacing: .04em;
+}
+
+/* ----------------------------- Articles commandés ----------------------------- */
+.cf-items {
+  text-align: left;
+  border: 1px solid var(--co-border);
+  border-radius: var(--co-radius);
+  overflow: hidden;
+}
+.cf-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.cf-item + .cf-item { border-top: 1px solid var(--co-border); }
+.cf-item img {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--co-bg);
+  flex-shrink: 0;
+}
+.cf-item-info { flex: 1; min-width: 0; }
+.cf-item-name { font-weight: 600; font-size: .9rem; }
+.cf-item-variant,
+.cf-item-qty { font-size: .78rem; color: var(--co-muted); }
+.cf-item-price { font-weight: 700; font-size: .9rem; white-space: nowrap; }
+
+/* ----------------------------- Total payé ----------------------------- */
+.cf-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding: 14px;
+  background: var(--co-bg);
+  border-radius: var(--co-radius);
+  font-size: 1rem;
+}
+.cf-total strong { font-size: 1.15rem; font-weight: 700; }
+
+/* ----------------------------- Adresse de livraison ----------------------------- */
+.cf-address {
+  font-style: normal;
+  text-align: left;
+  border: 1px solid var(--co-border);
+  border-radius: var(--co-radius);
+  padding: 12px 14px;
+  font-size: .9rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+/* ----------------------------- CTA « Continuer mes achats » ----------------------------- */
+.cf-cta {
+  margin-top: 24px;
+  /* .co-cta est un flex centré : l'ancre hérite du style bouton noir */
+}
+
+/* ----------------------------- Footer ----------------------------- */
+.cf-footer {
+  border-top: 1px solid var(--co-border);
+  background: var(--co-surface);
+  padding: 24px 20px;
+  margin-top: 48px;
+}
+.cf-footer .footer-inner {
+  max-width: 480px;             /* même colonne que le contenu principal */
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: .85rem;
+  color: var(--co-muted);
+}
+.cf-footer .footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+}
+.cf-footer .footer-links a:hover { color: var(--co-text); }

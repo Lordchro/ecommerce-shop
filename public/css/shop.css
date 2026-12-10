@@ -941,3 +941,33 @@ body { background-color: #f1f5f9; }
 [data-theme="dark"] .variant-pill:hover { border-color: var(--color-primary); color: #93c5fd; }
 [data-theme="dark"] .btn-buy:disabled,
 [data-theme="dark"] .btn-buy-now:disabled { background: #334155; color: #64748b; }
+
+/* ============ Fiche produit : flèche retour dans le header ============ */
+/* Remplace le logo dans le header de product.html (classe dédiée à cette
+   page : aucune incidence sur index.html / admin.html qui partagent ce
+   fichier). Style cohérent avec le header : même taille que l'ancien
+   logo-mark (38px), coins arrondis, bordure fine, variables du thème. */
+.pd-back-btn {
+  justify-self: start;             /* colonne 1 de la grille .header-inner */
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.pd-back-btn:hover {
+  background: var(--color-bg);
+  border-color: var(--color-muted);
+}
+.pd-back-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Mode sombre : la flèche hérite des variables de thème (surface/texte),
+   aucun ajustement supplémentaire nécessaire. */

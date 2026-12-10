@@ -4,8 +4,11 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 // Charge les variables d'environnement depuis le fichier .env à la racine
-// (ADMIN_KEY, PORT…). Ce fichier est ignoré par git (voir .gitignore).
+// (ADMIN_KEY, PORT, SMTP_…). Ce fichier est ignoré par git (voir .gitignore).
 require('dotenv').config();
+
+// Service d'envoi d'e-mails transactionnels (confirmation de commande).
+const { sendOrderConfirmationEmail } = require('./services/mailer');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -1084,7 +1087,7 @@ app.get('/api/orders', (req, res) => {
         (Array.isArray(session.permissions) &&
           session.permissions.includes('sales')));
     if (isStaff) {
-      return res.json(readJson(ORDERS_FILE));
+      return res.json(readJson(ORDERS_FILE).map(normalizeOrderStatus));
     }
     const client = getClient(req);
     if (!client) {
@@ -1094,22 +1097,202 @@ app.get('/api/orders', (req, res) => {
     }
     const orders = readJson(ORDERS_FILE);
     res.json(
-      orders.filter(
-        (o) =>
-          o.userId === client.id ||
-          (o.customer &&
-            String(o.customer.email || '').toLowerCase() === client.email)
-      )
+      orders
+        .filter((o) => orderBelongsToClient(o, client))
+        .map(normalizeOrderStatus)
     );
   } catch (err) {
     res.status(500).json({ error: "Impossible de lire les commandes." });
   }
 });
 
+// GET /api/orders/my-orders — espace client : commandes du client connecté,
+// triées de la plus récente à la plus ancienne. Réservé aux clients
+// authentifiés (Bearer) : sans token valide → 401.
+app.get('/api/orders/my-orders', (req, res) => {
+  try {
+    const client = getClient(req);
+    if (!client) {
+      return res
+        .status(401)
+        .json({ error: 'Authentification requise pour consulter vos commandes.' });
+    }
+    const orders = readJson(ORDERS_FILE)
+      .filter((o) => orderBelongsToClient(o, client))
+      .map(normalizeOrderStatus)
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    res.json(orders);
+  } catch (err) {
+    res.status(500).json({ error: 'Impossible de lire vos commandes.' });
+  }
+});
+
+// GET /api/orders/:id — détail d'une commande.
+// Accessible uniquement : au client propriétaire de la commande (userId ou
+// e-mail du checkout) ou au staff (superadmin / permission « sales »).
+app.get('/api/orders/:id', (req, res) => {
+  try {
+    const session = getSession(req);
+    const isStaff =
+      !!session &&
+      (session.role === 'superadmin' ||
+        (Array.isArray(session.permissions) &&
+          session.permissions.includes('sales')));
+    const client = getClient(req);
+    if (!isStaff && !client) {
+      return res
+        .status(401)
+        .json({ error: 'Authentification requise pour consulter cette commande.' });
+    }
+
+    const order = readJson(ORDERS_FILE)
+      .map(normalizeOrderStatus)
+      .find((o) => o.id === Number(req.params.id));
+    if (!order) return res.status(404).json({ error: 'Commande introuvable.' });
+
+    if (!isStaff && !orderBelongsToClient(order, client)) {
+      return res
+        .status(403)
+        .json({ error: 'Cette commande ne vous appartient pas.' });
+    }
+    res.json(order);
+  } catch (err) {
+    res.status(500).json({ error: 'Impossible de lire cette commande.' });
+  }
+});
+
+// PUT /api/orders/:id/status — modification du statut d'une commande par le
+// staff (superadmin ou permission « sales ») depuis l'espace admin.
+// Champs : status (requis, statut officiel), trackingNumber (facultatif,
+// généré automatiquement « TRK-YYYY-XXXX » si le passage à « Expédiée » n'en
+// fournit pas), estimatedDelivery (facultatif, date ISO).
+// La mise à jour est immédiatement visible dans le suivi de l'espace client.
+app.put('/api/orders/:id/status', requirePermission('sales'), (req, res) => {
+  try {
+    const orders = readJson(ORDERS_FILE);
+    const order = orders.map(normalizeOrderStatus).find((o) => o.id === Number(req.params.id));
+    if (!order) return res.status(404).json({ error: 'Commande introuvable.' });
+
+    const { status, trackingNumber, estimatedDelivery } = req.body || {};
+    if (!ORDER_STATUSES.includes(status)) {
+      return res.status(400).json({
+        error: `Statut invalide. Valeurs possibles : ${ORDER_STATUSES.join(', ')}.`,
+      });
+    }
+
+    order.status = status;
+
+    // Numéro de suivi : saisie libre bornée, ou génération automatique à
+    // l'expédition si aucun numéro n'est fourni.
+    if (trackingNumber !== undefined) {
+      const safeTracking = boundedText(trackingNumber, 60);
+      if (safeTracking) order.trackingNumber = safeTracking;
+      else delete order.trackingNumber;
+    }
+    if (status === 'Expédiée' && !order.trackingNumber) {
+      order.trackingNumber = generateTrackingNumber();
+    }
+
+    // Date de livraison estimée : date ISO valide facultative.
+    if (estimatedDelivery !== undefined) {
+      const parsed = new Date(estimatedDelivery);
+      if (Number.isNaN(parsed.getTime())) {
+        return res.status(400).json({ error: 'estimatedDelivery invalide (ISO attendu).' });
+      }
+      order.estimatedDelivery = parsed.toISOString();
+    }
+
+    order.statusUpdatedAt = new Date().toISOString();
+    writeJson(ORDERS_FILE, orders);
+    res.json(order);
+  } catch (err) {
+    res.status(500).json({ error: 'Erreur lors de la mise à jour du statut.' });
+  }
+});
+
+// ---------- Cycle de vie des commandes (suivi client) ----------
+// Statuts officiels d'une commande. Ordre d'avancement :
+// 'En attente' → 'En cours de traitement' → 'Expédiée' → 'Livrée',
+// avec 'Annulée' comme issue alternative.
+const ORDER_STATUSES = [
+  'En attente',
+  'En cours de traitement',
+  'Expédiée',
+  'Livrée',
+  'Annulée',
+];
+
+// Anciens statuts (avant le passage au suivi client) : 'confirmed' était
+// attribué à chaque commande. Ils sont normalisés à la lecture pour que
+// l'espace client et l'admin affichent toujours un statut officiel.
+const LEGACY_ORDER_STATUSES = {
+  confirmed: 'En cours de traitement',
+  pending: 'En attente',
+};
+
+// Normalise le statut d'une commande en place (ancien statut → statut officiel).
+function normalizeOrderStatus(order) {
+  if (order && LEGACY_ORDER_STATUSES[order.status]) {
+    order.status = LEGACY_ORDER_STATUSES[order.status];
+  }
+  return order;
+}
+
+// Une commande appartient-elle au client fourni (userId direct ou e-mail
+// du client transmis au checkout) ?
+function orderBelongsToClient(order, client) {
+  if (!order || !client) return false;
+  if (order.userId === client.id) return true;
+  return !!(
+    order.customer &&
+    String(order.customer.email || '').toLowerCase() === client.email
+  );
+}
+
+// Génère un numéro de suivi transporteur lisible : « TRK-2026-XXXX ».
+function generateTrackingNumber() {
+  const year = new Date().getFullYear();
+  return `TRK-${year}-${String(Math.floor(1000 + Math.random() * 9000))}`;
+}
+
+// Délai de livraison estimé affiché dans le suivi : 4 jours après la commande.
+const ESTIMATED_DELIVERY_DAYS = 4;
+
+// Moyens de paiement autorisés à la commande (page checkout).
+// Les anciens moyens (amex, bancontact, mb_way) sont volontairement rejetés.
+const ALLOWED_PAYMENT_METHODS = ['apple_pay', 'google_pay', 'klarna', 'card'];
+
+// Génère un numéro de commande unique et lisible : « TS-2026-XXXX »
+// (XXXX = 4 chiffres aléatoires). On boucle jusqu'à obtenir un numéro
+// non présent parmi les commandes existantes (collision très improbable).
+function generateOrderNumber(existingOrders) {
+  const year = new Date().getFullYear();
+  const used = new Set(
+    existingOrders.map((o) => o.orderNumber).filter(Boolean)
+  );
+  let candidate;
+  do {
+    const suffix = String(Math.floor(1000 + Math.random() * 9000)); // 1000-9999
+    candidate = `TS-${year}-${suffix}`;
+  } while (used.has(candidate));
+  return candidate;
+}
+
 // POST /api/orders
 app.post('/api/orders', (req, res) => {
   try {
-    const { items, customer } = req.body || {};
+    const { items, customer, paymentMethod } = req.body || {};
+
+    // Validation du moyen de paiement : facultatif (tolérance aux anciens
+    // clients), mais si présent il doit appartenir à la liste autorisée.
+    let safePaymentMethod = null;
+    if (paymentMethod !== undefined && paymentMethod !== null && paymentMethod !== '') {
+      if (typeof paymentMethod !== 'string' ||
+          !ALLOWED_PAYMENT_METHODS.includes(paymentMethod.trim().toLowerCase())) {
+        return res.status(400).json({ error: 'Zahlungsmethode nicht unterstützt.' });
+      }
+      safePaymentMethod = paymentMethod.trim().toLowerCase();
+    }
     if (!Array.isArray(items) || items.length === 0 || items.length > 100) {
       return res
         .status(400)
@@ -1197,22 +1380,51 @@ app.post('/api/orders', (req, res) => {
     );
 
     const client = getClient(req);
+    const orders = readJson(ORDERS_FILE);
+    const createdAt = new Date();
+    // Date de livraison estimée affichée dans le suivi client (checkout).
+    const estimatedDelivery = new Date(
+      createdAt.getTime() + ESTIMATED_DELIVERY_DAYS * 24 * 60 * 60 * 1000
+    ).toISOString();
     const order = {
       id: Date.now(),
+      // Numéro de commande unique affiché au client et dans l'e-mail :
+      // « TS-2026-XXXX » (généré ci-dessus, garanti sans doublon).
+      orderNumber: generateOrderNumber(orders),
       customer: safeCustomer,
       // Lien vers le client authentifié (facilite « mes commandes » côté GET).
       ...(client ? { userId: client.id } : {}),
       items: orderItems,
+      ...(safePaymentMethod ? { paymentMethod: safePaymentMethod } : {}),
       total: Math.round(total * 100) / 100,
-      status: 'confirmed',
-      createdAt: new Date().toISOString(),
+      // Statut initial officiel du cycle de vie (suivi côté espace client).
+      status: 'En cours de traitement',
+      estimatedDelivery,
+      createdAt: createdAt.toISOString(),
     };
 
-    const orders = readJson(ORDERS_FILE);
     orders.push(order);
     writeJson(ORDERS_FILE, orders);
 
     res.status(201).json(order);
+
+    // E-mail de confirmation : strictement non-bloquant. L'e-mail est envoyé
+    // après la réponse HTTP ; en cas d'échec SMTP (variables non configurées,
+    // serveur injoignable…), la commande reste validée et l'écran de
+    // confirmation s'affiche quand même — seule la console en est informée.
+    try {
+      sendOrderConfirmationEmail(order).catch((mailErr) => {
+        console.error(
+          '[orders] E-mail de confirmation non envoyé :',
+          mailErr && mailErr.message ? mailErr.message : mailErr
+        );
+      });
+    } catch (mailErr) {
+      console.error(
+        '[orders] Erreur inattendue à la préparation de l\'e-mail :',
+        mailErr && mailErr.stack ? mailErr.stack : mailErr
+      );
+    }
   } catch (err) {
     res.status(500).json({ error: 'Erreur lors de la création de la commande.' });
   }
@@ -1233,6 +1445,8 @@ const STATIC_PAGE_ALIASES = {
   '/livraison': 'livraison.html',
   '/paiement-securise': 'paiement-securise.html',
   '/retours': 'retours.html',
+  '/confirmation': 'confirmation.html',
+  '/account': 'account.html',
 };
 Object.entries(STATIC_PAGE_ALIASES).forEach(([route, file]) => {
   app.get(route, (req, res) => {

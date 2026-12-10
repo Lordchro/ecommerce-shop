@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Commande confirmée — TechShop</title>
+  <meta name="description" content="TechShop — Merci pour votre commande ! Récapitulatif de votre achat." />
+  <!-- Charte partagée avec la page de commande (header, champs, CTA) +
+       styles spécifiques à l'écran de confirmation (voir css/confirmation.css) -->
+  <link rel="stylesheet" href="css/checkout.css" />
+  <link rel="stylesheet" href="css/confirmation.css" />
+</head>
+<body>
+
+  <!-- ============================ HEADER (fixe, minimaliste) ============================ -->
+  <header class="co-header">
+    <!-- Menu hamburger (gauche) -->
+    <button type="button" class="co-burger" id="menu-toggle"
+            aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="mobile-menu">
+      <span></span><span></span><span></span>
+    </button>
+
+    <!-- Nom de la boutique centré -->
+    <a href="index.html" class="co-brand">TECHSHOP</a>
+
+    <!-- Actions à droite : recherche + panier (badge compteur) -->
+    <nav class="co-header-actions" aria-label="Barre d'actions">
+      <a href="index.html" class="co-icon-btn" aria-label="Rechercher" title="Rechercher">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+        </svg>
+      </a>
+      <a href="index.html" class="co-icon-btn" aria-label="Panier" title="Panier">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="9" cy="20" r="1.4"></circle>
+          <circle cx="18" cy="20" r="1.4"></circle>
+          <path d="M2.5 3.5h3l2.6 12.1a1.6 1.6 0 0 0 1.6 1.3h8.4a1.6 1.6 0 0 0 1.6-1.3L21.5 7.5H6.6"></path>
+        </svg>
+        <span class="co-cart-badge" id="cart-count">0</span>
+      </a>
+    </nav>
+  </header>
+
+  <!-- Menu déroulé (ouvert par le hamburger, géré par js/confirmation.js) -->
+  <nav class="co-mobile-menu" id="mobile-menu" hidden aria-label="Menu principal">
+    <a href="index.html">Boutique</a>
+    <a href="support.html">Support</a>
+  </nav>
+
+  <!-- ============================ CONFIRMATION DE COMMANDE ============================ -->
+  <main class="co-main cf-main">
+    <!-- Les deux sections (succès / vide) sont affichées par
+         js/confirmation.js selon la présence d'une commande en session. -->
+
+    <!-- État normal : commande trouvée (contenu rempli par js/confirmation.js) -->
+    <section class="cf-card" id="cf-success" hidden aria-labelledby="cf-title">
+      <!-- Icône de validation (croix de contrôle, 100 % SVG inline) -->
+      <div class="cf-check" aria-hidden="true">
+        <svg viewBox="0 0 52 52" width="64" height="64">
+          <circle class="cf-check-circle" cx="26" cy="26" r="24" fill="none"/>
+          <path class="cf-check-mark" fill="none" d="M14 27l8 8 16-18"/>
+        </svg>
+      </div>
+
+      <h1 class="cf-title" id="cf-title">Merci pour votre commande !</h1>
+      <p class="cf-subtitle">
+        Votre commande est confirmée et en préparation.
+        Un e-mail de confirmation vient de vous être envoyé.
+      </p>
+
+      <!-- Récapitulatif : numéro, date, e-mail, paiement -->
+      <dl class="cf-meta">
+        <div class="cf-meta-row">
+          <dt>Numéro de commande</dt>
+          <dd class="cf-order-number" id="cf-order-number"></dd>
+        </div>
+        <div class="cf-meta-row">
+          <dt>Date</dt>
+          <dd id="cf-date"></dd>
+        </div>
+        <div class="cf-meta-row">
+          <dt>E-mail</dt>
+          <dd id="cf-email"></dd>
+        </div>
+        <div class="cf-meta-row">
+          <dt>Moyen de paiement</dt>
+          <dd id="cf-payment"></dd>
+        </div>
+      </dl>
+
+      <!-- Articles commandés -->
+      <h2 class="cf-section-title">Articles commandés</h2>
+      <ul class="cf-items" id="cf-items"></ul>
+
+      <!-- Total payé -->
+      <div class="cf-total">
+        <span>Total payé</span>
+        <strong id="cf-total"></strong>
+      </div>
+
+      <!-- Adresse de livraison -->
+      <h2 class="cf-section-title">Adresse de livraison</h2>
+      <address class="cf-address" id="cf-address"></address>
+
+      <!-- CTA principal : retour à la boutique -->
+      <a href="index.html" class="co-cta cf-cta">Continuer mes achats</a>
+    </section>
+
+    <!-- État dégradé : aucune commande en mémoire (accès direct à l'URL,
+         onglet privé, session expirée…) -->
+    <section class="cf-card" id="cf-empty" hidden>
+      <div class="cf-check cf-check--muted" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor"
+             stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+        </svg>
+      </div>
+      <h1 class="cf-title">Aucune commande récente</h1>
+      <p class="cf-subtitle">
+        Nous n'avons pas retrouvé le récapitulatif de votre commande.
+        Si votre paiement a abouti, un e-mail de confirmation vous a été envoyé.
+      </p>
+      <a href="index.html" class="co-cta cf-cta">Continuer mes achats</a>
+    </section>
+  </main>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer class="site-footer cf-footer">
+    <div class="footer-inner">
+      <p>© 2026 TechShop — Boutique de démonstration.</p>
+      <nav class="footer-links" aria-label="Liens de bas de page">
+        <a href="support.html">Support client</a>
+        <a href="mentions-legales.html">Mentions légales</a>
+        <a href="cgv.html">CGV</a>
+        <a href="confidentialite.html">Confidentialité</a>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- Logique front : badge panier, menu, affichage du récapitulatif -->
+  <script src="js/confirmation.js"></script>
+</body>
+</html>

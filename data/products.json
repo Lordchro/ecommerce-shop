@@ -6,11 +6,11 @@
     "price": 1499.99,
     "image": "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?q=80&w=800&auto=format&fit=crop",
     "description": "Laptop ultra-fin 14\" avec écran Retina, 16 Go de RAM, 512 Go SSD et une autonomie de 18 h. Idéal pour la création et le développement.",
-    "stock": 11,
+    "stock": 7,
     "onSale": true,
     "discountPercent": 15,
     "createdAt": "1970-01-01T00:00:00.000Z",
-    "updatedAt": "2026-12-06T19:49:32.689Z"
+    "updatedAt": "2026-12-10T20:33:19.101Z"
   },
   {
     "id": 2,

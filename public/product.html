@@ -27,10 +27,17 @@
   <!-- Header (même structure que index.html) -->
   <header class="site-header">
     <div class="header-inner">
-      <a href="index.html" class="logo">
-        <span class="logo-mark" aria-hidden="true">⚡</span>
-        <span class="logo-text">TechShop</span>
-      </a>
+      <!-- Flèche retour : remplace le logo sur la fiche produit.
+           Comportement géré par js/product.js : history.back() si un
+           historique existe, sinon redirection vers index.html. -->
+      <button type="button" class="pd-back-btn" id="back-button"
+              aria-label="Retour" title="Retour">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+      </button>
 
       <!-- Barre de recherche : redirige vers l'accueil avec ?q= (géré par settings.js) -->
       <form class="search-bar" data-remote-search role="search">

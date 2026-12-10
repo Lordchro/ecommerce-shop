@@ -133,6 +133,11 @@
         <label for="phone">Telefon (optional)</label>
         <input type="tel" id="phone" name="phone" autocomplete="tel" />
       </div>
+      <!-- 8) Moyen de paiement sélectionné (champ caché, géré par js/checkout.js
+           à partir des badges cliquables ci-dessous). Valeurs acceptées par le
+           backend : apple_pay, google_pay, klarna, card. -->
+      <input type="hidden" id="payment-method" name="paymentMethod" value="apple_pay" />
+
       <!-- CTA principal : pleine largeur, noir, cadenas + majuscules espacées -->
       <button type="submit" class="co-cta" id="submit-btn">
         <span class="co-cta-inner" id="submit-inner">
@@ -151,22 +156,43 @@
       <p class="co-reassure-line co-reassure-soft">100 % sichere Zahlung · verschlüsselte Daten</p>
 
       <!-- Badges de paiement (100 % CSS/HTML, aucune image externe).
-           6 badges sur la première rangée, MB WAY centré en dessous. -->
-      <ul class="co-payments" aria-label="Akzeptierte Zahlungsmethoden">
-        <li class="co-badge co-badge-amex"><span>AMEX</span></li>
-        <li class="co-badge"><span class="co-badge-apple">Apple&nbsp;Pay</span></li>
-        <li class="co-badge"><span class="co-badge-bancontact">bancontact</span></li>
-        <li class="co-badge"><span class="co-badge-gpay"><b class="gp-b">G</b><b class="gp-r">o</b><b class="gp-y">o</b><b class="gp-b">g</b><b class="gp-g">le</b>&nbsp;Pay</span></li>
-        <li class="co-badge co-badge-klarna"><span>Klarna.</span></li>
-        <li class="co-badge co-badge-mc" aria-label="Mastercard">
-          <span class="mc-circle mc-left"></span><span class="mc-circle mc-right"></span>
+           4 moyens de paiement cliquables et sélectionnables (un seul actif à
+           la fois, géré par js/checkout.js) : Apple Pay, Google Pay, Klarna,
+           Mastercard / carte (Visa incluse). Une seule rangée centrée. -->
+      <ul class="co-payments" role="group" aria-label="Zahlungsmethode wählen">
+        <li>
+          <button type="button" class="co-badge co-badge-apple-pay is-selected"
+                  data-payment-method="apple_pay" aria-pressed="true">
+            <span class="co-badge-apple">Apple&nbsp;Pay</span>
+          </button>
         </li>
-        <li class="co-badge co-badge-mbway-row"><span class="co-badge-mbway">MB&nbsp;WAY</span></li>
+        <li>
+          <button type="button" class="co-badge co-badge-google-pay"
+                  data-payment-method="google_pay" aria-pressed="false">
+            <span class="co-badge-gpay"><b class="gp-b">G</b><b class="gp-r">o</b><b class="gp-y">o</b><b class="gp-b">g</b><b class="gp-g">le</b>&nbsp;Pay</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="co-badge co-badge-klarna"
+                  data-payment-method="klarna" aria-pressed="false">
+            <span>Klarna.</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="co-badge co-badge-mc"
+                  data-payment-method="card" aria-pressed="false"
+                  aria-label="Mastercard oder Visa">
+            <span class="mc-circle mc-left"></span><span class="mc-circle mc-right"></span>
+            <span class="co-badge-mc-text">Mastercard</span>
+          </button>
+        </li>
       </ul>
     </section>
   </main>
 
-  <!-- Logique front : badge panier, menu, validation, envoi vers POST /api/orders -->
+  <!-- Logique front : auth client (lien la commande au compte connecté si
+       un token existe), badge panier, menu, validation, POST /api/orders -->
+  <script src="js/auth.js"></script>
   <script src="js/checkout.js"></script>
 </body>
 </html>

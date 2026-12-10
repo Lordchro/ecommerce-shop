@@ -346,7 +346,18 @@
 
     if (session) {
       const initial = (session.user.name || session.user.email).charAt(0).toUpperCase();
+      // Lien direct vers l'espace client (« Mon compte »), visible uniquement
+      // quand l'utilisateur est connecté.
+      const accountLink =
+        '<a href="account.html" class="auth-account-link"' +
+        (window.location.pathname.replace(/\/$/, '').endsWith('/account.html') ||
+        window.location.pathname === '/account'
+          ? ' aria-current="page"'
+          : '') +
+        ' title="Mon compte"><span aria-hidden="true">👤</span>' +
+        '<span class="auth-account-label">Mon compte</span></a>';
       slot.innerHTML =
+        accountLink +
         '<span class="auth-user" title="' + session.user.email + '">' +
         '  <span class="auth-avatar" aria-hidden="true">' + initial + '</span>' +
         '  <span class="auth-user-name">' + session.user.name + '</span>' +

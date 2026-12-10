@@ -94,6 +94,20 @@
     info.append(title, back);
   }
 
+  /* ---------- Flèche retour (header de la fiche produit) ---------- */
+  // Remplace le logo dans le header de product.html : retour à la page
+  // précédente si l'historique le permet, sinon redirection vers l'accueil.
+  const backButton = document.getElementById('back-button');
+  if (backButton) {
+    backButton.addEventListener('click', function () {
+      if (window.history.length > 1) {
+        window.history.back();
+      } else {
+        window.location.href = 'index.html';
+      }
+    });
+  }
+
   /* ---------- Panier : compteur du header ---------- */
 
   function refreshCartCount() {

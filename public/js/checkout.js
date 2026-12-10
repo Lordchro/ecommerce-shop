@@ -4,6 +4,8 @@
    - Badge du panier lu depuis localStorage (clé 'cart', même format
      que js/cart.js / js/cart-store.js)
    - Menu hamburger (ouverture / fermeture)
+   - Sélection du moyen de paiement (badges cliquables → champ caché
+     #payment-method, transmis dans le payload de la commande)
    - Validation simple des champs obligatoires (*) avant soumission
    - État de chargement du bouton pendant l'envoi vers POST /api/orders
    - Succès : panier vidé + redirection vers l'accueil
@@ -44,6 +46,34 @@
   var submitBtn = document.getElementById('submit-btn');
   var submitInner = document.getElementById('submit-inner');
   var statusEl = document.getElementById('form-status');
+  var paymentInput = document.getElementById('payment-method');
+
+  /* ---------- Sélection du moyen de paiement ---------- */
+  // Badges cliquables (Apple Pay, Google Pay, Klarna, Mastercard/carte).
+  // Un seul badge actif à la fois (classe .is-selected + aria-pressed) ;
+  // la valeur retenue est écrite dans le champ caché #payment-method
+  // puis envoyée au backend dans le payload de POST /api/orders.
+  var paymentButtons = Array.prototype.slice.call(
+    document.querySelectorAll('.co-payments .co-badge')
+  );
+
+  function selectPaymentMethod(button) {
+    paymentButtons.forEach(function (btn) {
+      var isSelected = btn === button;
+      btn.classList.toggle('is-selected', isSelected);
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+    });
+    paymentInput.value = button.getAttribute('data-payment-method') || 'card';
+  }
+
+  paymentButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      selectPaymentMethod(btn);
+    });
+  });
+
+  // Moyen sélectionné par défaut : Apple Pay (premier badge).
+  if (paymentButtons.length > 0) selectPaymentMethod(paymentButtons[0]);
 
   /* ---------- Badge du panier ---------- */
 
@@ -176,6 +206,9 @@
     var lastName = document.getElementById('lastName').value.trim();
 
     var payload = {
+      // Moyen de paiement choisi via les badges (apple_pay, google_pay,
+      // klarna ou card) — validé côté backend.
+      paymentMethod: paymentInput.value,
       items: cart.map(function (item) {
         // La couleur choisie (variante) est transmise au backend avec
         // l'article de commande si elle est présente dans le panier.
@@ -199,9 +232,17 @@
 
     setLoading(true);
 
+    // Si un client est connecté (window.AuthStore injecté par js/auth.js),
+    // le token est transmis en Bearer : le backend rattache alors la commande
+    // à son compte (userId) pour l'espace client « Mes commandes ».
+    var requestHeaders = { 'Content-Type': 'application/json' };
+    if (window.AuthStore && AuthStore.getToken()) {
+      requestHeaders.Authorization = 'Bearer ' + AuthStore.getToken();
+    }
+
     fetch('/api/orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: requestHeaders,
       body: JSON.stringify(payload),
     })
       .then(function (response) {
@@ -213,13 +254,17 @@
         if (!result.ok) {
           throw new Error(result.data.error || 'Unbekannter Fehler.');
         }
-        // Succès : panier vidé, badge mis à jour, redirection accueil
+        // Succès : sauvegarde de la commande pour l'écran de confirmation
+        // (sessionStorage, même origine), panier vidé, badge mis à jour,
+        // puis redirection vers confirmation.html avec l'ID en query string.
+        sessionStorage.setItem('lastOrder', JSON.stringify(result.data));
         localStorage.setItem(CART_STORAGE_KEY, '[]');
         renderCartBadge();
         setStatus('✅ Bestellung erfolgreich! Weiterleitung…', 'is-success');
         setTimeout(function () {
-          window.location.href = 'index.html';
-        }, 2000);
+          window.location.href =
+            'confirmation.html?order=' + encodeURIComponent(result.data.id);
+        }, 1500);
       })
       .catch(function (error) {
         console.error('[checkout] Erreur :', error);

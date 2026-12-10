@@ -1,0 +1,253 @@
+/* ==========================================================================
+   TechShop — account.css
+   Styles spécifiques à l'espace client (account.html) : écran de connexion,
+   onglets, cartes de commande, timeline de suivi, badges de statut, modale
+   de détail et carte « Mes informations ». Complète base.css + layout.css
+   (header / footer / modales / boutons).
+   ========================================================================== */
+
+/* ----------------------------- Layout général ----------------------------- */
+.account-page {
+  width: min(960px, 100% - 32px);
+  margin: 32px auto 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.account-heading h1 { font-size: 1.6rem; }
+.account-subtitle { color: var(--color-muted); margin-top: 4px; }
+
+/* Carte générique (base commune à toutes les sections) */
+.account-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 20px 22px;
+}
+
+/* --------------------- Écran « connexion requise » --------------------- */
+.account-gate { display: grid; place-items: center; padding: 48px 0; }
+.account-gate-card {
+  width: min(440px, 100%);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.account-gate-icon { font-size: 2.4rem; }
+.account-gate-card p { color: var(--color-muted); font-size: .92rem; }
+
+/* ------------------------------- Onglets ------------------------------- */
+.account-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 12px;
+}
+.account-tab {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: var(--radius-pill);
+  padding: 9px 16px;
+  font-weight: 600;
+  font-size: .88rem;
+  color: var(--color-muted);
+  transition: border-color var(--transition), color var(--transition),
+              background var(--transition);
+}
+.account-tab:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.account-tab.is-active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+
+/* Listes de commandes (onglets 1 et 2) */
+.account-list { display: flex; flex-direction: column; gap: 16px; }
+.account-empty {
+  color: var(--color-muted);
+  font-size: .92rem;
+  padding: 24px;
+  text-align: center;
+  background: var(--color-surface);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+/* --------------------------- Cartes de commande --------------------------- */
+.order-card { display: flex; flex-direction: column; gap: 10px; }
+.order-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.order-card-number { font-size: 1.02rem; }
+.order-card-date { color: var(--color-muted); font-size: .85rem; }
+.order-card-tracking,
+.order-card-delivery { font-size: .9rem; }
+.order-card-total { font-weight: 700; }
+.order-card-history .btn { align-self: flex-start; }
+
+/* ---------------------------- Badge de statut ---------------------------- */
+.order-status-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  padding: 4px 12px;
+  font-size: .78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.order-status-badge.is-processing {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.order-status-badge.is-pending {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+.order-status-badge.is-shipped {
+  background: #ede9fe;
+  color: #7c3aed;
+}
+.order-status-badge.is-delivered {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.order-status-badge.is-cancelled {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+/* ----------------------- Timeline de suivi (4 étapes) ----------------------- */
+.order-timeline {
+  list-style: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  margin: 6px 0 2px;
+}
+.timeline-step {
+  flex: 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+/* Ligne de liaison entre les pastilles (sauf après la dernière) */
+.timeline-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 14px;                       /* centre de la pastille (28px / 2) */
+  left: calc(50% + 18px);
+  right: calc(-50% + 18px);
+  height: 2px;
+  background: var(--color-border);
+}
+.timeline-step.is-done:not(:last-child)::after,
+.timeline-step.is-current:not(:last-child)::after {
+  background: var(--color-primary);
+}
+.timeline-dot {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: .78rem;
+  font-weight: 700;
+  z-index: 1;                      /* au-dessus de la ligne de liaison */
+}
+.timeline-step.is-done .timeline-dot {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+.timeline-step.is-current .timeline-dot {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  box-shadow: 0 0 0 4px var(--color-primary-soft);
+}
+.timeline-label {
+  font-size: .74rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+.timeline-step.is-done .timeline-label,
+.timeline-step.is-current .timeline-label { color: var(--color-text); }
+
+/* --------------------------- Modale détail commande --------------------------- */
+.order-detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: .9rem;
+}
+.order-detail-label { color: var(--color-muted); font-weight: 600; }
+.order-detail-value { text-align: right; }
+.order-detail-title {
+  margin-top: 14px;
+  font-size: .95rem;
+}
+.order-detail-items { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.order-detail-items li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: .9rem;
+}
+.order-detail-qty { color: var(--color-muted); font-size: .8rem; flex: 1; text-align: right; }
+.order-detail-total {
+  margin-top: 10px;
+  font-size: 1.05rem;
+  text-align: right;
+}
+.order-detail-address {
+  white-space: pre-line;           /* conserve les retours ligne de l'adresse */
+  font-size: .9rem;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+/* --------------------------- Mes informations --------------------------- */
+.account-info-card { display: flex; flex-direction: column; gap: 0; max-width: 520px; }
+.account-info-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.account-info-label { color: var(--color-muted); font-weight: 600; font-size: .9rem; }
+.account-info-value { font-weight: 600; text-align: right; word-break: break-all; }
+.account-logout-btn { margin-top: 18px; align-self: flex-start; }
+
+/* ------------------------------ Responsive ------------------------------ */
+@media (max-width: 640px) {
+  .account-page { width: min(960px, 100% - 20px); margin-top: 20px; }
+  .account-tabs { gap: 6px; }
+  .account-tab { flex: 1 1 auto; text-align: center; padding: 8px 10px; font-size: .8rem; }
+  .order-card { padding: 16px; }
+  .timeline-label { font-size: .66rem; }
+  .timeline-dot { width: 24px; height: 24px; font-size: .72rem; }
+  .timeline-step:not(:last-child)::after { top: 12px; }
+}
+
+/* ------------------------------ Mode sombre ------------------------------ */
+[data-theme="dark"] .order-status-badge.is-shipped { background: #2e2650; color: #c4b5fd; }
+[data-theme="dark"] .order-detail-address { background: #0b1220; }
+[data-theme="dark"] .account-tab.is-active { color: #0f172a; }

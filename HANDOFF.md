@@ -1,22 +1,18 @@
-# HANDOFF — TechShop
+﻿# HANDOFF — TechShop
 
 ## 1) Objectif actuel
-Correctif 500 `/api/products` en production (Docker/Render) : TERMINÉ.
+Responsive mobile (< 768px) du header et de la barre catégories/tri : TERMINÉ.
 
 ## 2) Ce qui vient d'être fait + fichiers modifiés
-- **`server.js`** : `ensureDataFiles()` (crée `data/`, `products.json`, `orders.json` au démarrage) désormais protégé par try/catch (ne fait plus planter le démarrage si FS en lecture seule) ; `readProductsWithTimestamps()` tolère fichier absent/JSON corrompu/non-tableau (log + catalogue vide au lieu de 500) ; le catch de `GET /api/products` journalise la stack complète (`err.stack`).
-- **`.dockerignore`** : `data` exclu mais `!data/products.json` réinclu (dernière règle gagne sous Docker) → l'image embarque un catalogue peuplé ; users/orders/tickets/admins restent hors image.
-- **`Dockerfile`** : commentaires mis à jour (catalogue inclus dans l'image, volume conseillé pour la persistance). `chown -R node:node /app` déjà présent ; `public/` bien copié via `COPY . .`.
+- **`public/css/layout.css`** : ancien media query 720px remplacé par `@media (max-width: 767px)` complet — header en `flex-wrap: wrap` (logo + actions ligne 1, recherche pleine largeur ligne 2 via `order: 3; flex: 1 1 100%`), libellés longs masqués, padding des boutons resserré ; `.header-categories` en `flex-wrap: wrap` avec défilement horizontal fluide déplacé sur `.category-list` (`overflow-x: auto`, `gap: 8px`, scrollbars masquées), `flex-shrink: 0` sur `.category-all-btn`/`.category-link`, bloc « Trier par » sur sa propre ligne (`flex: 1 1 100%`, sticky désactivé) ; `--header-height` recalibrée (128px, 232px via `body:has(.header-categories)`) pour que le contenu ne passe plus sous le header fixe. Desktop inchangé (règles confinées au media query).
 
 ## 3) Commandes / tests qui fonctionnent
-- `node --check server.js` : OK.
-- Test live cas normal : `GET /api/products` → **200**, 10 produits.
-- Test live JSON corrompu : `GET /api/products` → **200**, 0 produit, stack complète dans stderr.
-- `data/products.json` restauré après tests (10 produits, valide).
-- Docker non installé localement : build de l'image non testé ici.
+- Accolades CSS équilibrées (174/174) ; `node --check server.js` OK.
+- Serveur local démarré : `GET /` → 200, `GET /css/layout.css` → 200 (media 767px présent), `GET /product.html` → 200.
+- Pas de navigateur headless disponible ici : le rendu visuel 375–430px reste à confirmer à l'œil (DevTools).
 
 ## 4) Prochaine étape exacte
-Pousser et redéployer sur Render (`git push` / rebuild du service) puis vérifier que `GET /api/products` renvoie 200 avec le catalogue ; envisager un Disk Render monté sur `/app/data` pour la persistance des commandes.
+Ouvrir `http://localhost:3000/` en mode responsive DevTools (375px et 430px) pour valider visuellement l'absence de débordement horizontal, puis commiter/pousser.
 
 ## Dernière demande
-Corriger le 500 de `GET /api/products` en prod Docker/Render : données créées/peuplées au démarrage, `.dockerignore`/`Dockerfile` vérifiés, `console.error` détaillé, `node --check`.
+Corriger le responsive mobile (<768px) du header et de la barre catégories/tri dans le CSS de `public/` sans casser le desktop.

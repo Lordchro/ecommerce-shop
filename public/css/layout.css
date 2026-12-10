@@ -850,16 +850,72 @@
 }
 
 /* ============================ Responsive (header) ============================ */
-@media (max-width: 720px) {
-  /* Header : grille resserrée, libellés masqués pour laisser la recherche centrée */
-  .header-inner { grid-template-columns: auto 1fr auto; gap: 10px; padding: 0 12px; }
-  .header-top { gap: 10px; }
+/* Mobile < 768px : la recherche passe sur une 2e ligne pleine largeur (flex-wrap)
+   pour que logo, boutons d'action et recherche tiennent sans déborder ni être
+   coupés à droite. Le recalibrage de --header-height compense la hauteur du
+   header fixe (body padding-top + scroll-margin des ancres).
+   Les règles restent strictement confinées à ce media query : desktop intact. */
+@media (max-width: 767px) {
+  :root { --header-height: 128px; } /* header 1 étage : ligne 1 (logo+actions) + ligne 2 (recherche) */
+
+  /* Étage 1 : flex wrap — logo + actions sur la 1re ligne, recherche pleine
+     largeur sur la 2e. S'applique aussi aux pages à étage unique (.header-inner seul). */
+  .header-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    min-height: 0;
+    padding: 10px 12px;
+  }
+  .header-top { height: auto; gap: 10px 12px; }
+  .header-inner > .search-bar {
+    order: 3;                  /* après le logo puis les actions */
+    flex: 1 1 100%;            /* 2e ligne pleine largeur */
+    max-width: none;
+    justify-self: stretch;
+  }
   .logo-text { display: none; }
   .cart-label, .admin-link, .header-action-label { display: none; }
   .auth-user-name { display: none; }
-  .header-actions { gap: 10px; }
-  /* Étage 2 : barre catégories resserrée */
-  .header-categories { gap: 12px; padding: 0 12px 8px; }
+  .header-actions { gap: 8px; margin-left: auto; }
+  /* Espacements resserrés mais cibles cliquables préservées (≥ 36px de haut) */
+  .settings-button, .cart-button, .auth-button { padding: 8px 12px; }
+
+  /* Étage 2 : catégories sur une ligne à défilement horizontal fluide,
+     « Trier par » sur sa propre ligne (plus de chevauchement sticky). */
+  .header-categories {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 0 12px 10px;
+    overflow-x: visible;       /* le défilement passe sur .category-list */
+    white-space: normal;
+  }
+  .category-all-btn { flex-shrink: 0; } /* « Toutes les catégories » jamais écrasé */
+  .category-list {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 8px;
+    overflow-x: auto;          /* défilement fluide des catégories seulement */
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;     /* masque la barre de défilement (Firefox) */
+  }
+  .category-list::-webkit-scrollbar { display: none; }
+  .category-link { flex-shrink: 0; padding: 8px 14px; }
+  .header-sort {
+    flex: 1 1 100%;            /* sa propre ligne, sans chevauchement */
+    margin-left: 0;
+    position: static;
+    gap: 10px;
+    padding: 2px 0 0;
+    background: transparent;
+  }
+  .header-sort select { flex: 0 1 auto; min-width: 0; }
+
+  /* Page index (header deux étages) : compensation verticale supplémentaire.
+     :has() cible uniquement les pages avec la barre de catégories. */
+  body:has(.header-categories) { --header-height: 232px; }
 }
 
 /* ============================ MODE SOMBRE (overrides layout) ============================ */

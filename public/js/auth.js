@@ -344,6 +344,16 @@
 
   /* ---------- État connecté dans la barre de navigation ---------- */
 
+  /** Échappe les caractères HTML avant insertion dans innerHTML (anti-XSS). */
+  function escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function renderNav() {
     const actions = document.querySelector('.header-actions');
     if (!actions) return;
@@ -358,24 +368,26 @@
 
     if (session) {
       const initial = (session.user.name || session.user.email).charAt(0).toUpperCase();
-      // Lien direct vers l'espace client (« Mon compte »), icône seule
-      // (infobulle + aria-label), visible uniquement quand l'utilisateur est connecté.
-      const accountLink =
-        '<a href="account.html" class="auth-account-link"' +
-        (window.location.pathname.replace(/\/$/, '').endsWith('/account.html') ||
-        window.location.pathname === '/account'
-          ? ' aria-current="page"'
-          : '') +
-        ' title="Mon compte" aria-label="Mon compte">' + USER_ICON + '</a>';
+      const isAccountPage =
+        window.location.pathname.replace(/\/$/, '').endsWith('/account.html') ||
+        window.location.pathname === '/account';
+      // Connecté : affichage EXCLUSIF du cercle avatar (initiale, lien vers
+      // l'espace client account.html) + nom + bouton « Déconnexion ».
+      // L'icône personnage (.auth-button / USER_ICON) n'est PAS rendue :
+      // les deux affichages sont mutuellement exclusifs, jamais de doublon.
       slot.innerHTML =
-        accountLink +
-        '<span class="auth-user" title="' + session.user.email + '">' +
-        '  <span class="auth-avatar" aria-hidden="true">' + initial + '</span>' +
-        '  <span class="auth-user-name">' + session.user.name + '</span>' +
-        '</span>' +
+        '<a href="account.html" class="auth-user-link" title="Mon compte"' +
+        (isAccountPage ? ' aria-current="page"' : '') +
+        ' aria-label="Mon compte">' +
+        '  <span class="auth-avatar" aria-hidden="true">' + escapeHtml(initial) + '</span>' +
+        '  <span class="auth-user-name">' + escapeHtml(session.user.name) + '</span>' +
+        '</a>' +
         '<button type="button" class="auth-logout" id="auth-logout" aria-label="Se déconnecter">Déconnexion</button>';
       slot.querySelector('#auth-logout').addEventListener('click', logout);
     } else {
+      // Déconnecté : affichage EXCLUSIF de l'icône personnage qui ouvre la
+      // modale de connexion / inscription. L'avatar, le nom et la
+      // déconnexion ne sont pas rendus : jamais de doublon.
       slot.innerHTML =
         '<button type="button" class="auth-button" id="auth-open"' +
         ' aria-label="Se connecter" title="Se connecter">' + USER_ICON + '</button>';

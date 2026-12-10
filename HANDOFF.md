@@ -1,19 +1,20 @@
 # HANDOFF — TechShop
 
 ## 1) Objectif actuel
-Ajouter l'accès à l'espace client (`account.html`) dans le menu Paramètres (⚙️) sur toutes les pages de `public/` : TERMINÉ.
+Corriger le doublon d'affichage du bouton compte dans le header (icône personnage + avatar lettre côte à côte quand connecté) : TERMINÉ.
 
 ## 2) Ce qui vient d'être fait + fichiers modifiés
-- **`public/js/settings.js`** : nouvelle entrée en tête du tiroir Paramètres (`#settings-account-link`) — « Mon compte / Mes commandes » si connecté, « Se connecter / Créer un compte » sinon (ouvre la modale `AuthStore.open()` + flag `sessionStorage['techshop-pending-account']`, redirection vers `account.html` via l'événement `auth-login`). Helpers `isClientLoggedIn()` / `updateAccountEntry()` appelés à chaque ouverture du tiroir ; fallback localStorage `techshop-auth` si `AuthStore` absent.
-- **`public/js/auth.js`** : `applySession()` émet désormais `document.dispatchEvent(new CustomEvent('auth-login', { detail }))`.
-- **`public/css/layout.css`** : styles `.settings-account-section/-link/-icon/-labels/-title/-sub/-arrow` (carte mise en avant, cohérente avec les variables existantes, responsive via le tiroir `min(430px, 100vw)`).
+- **`public/js/auth.js`** (`renderNav`) : rendu mutuellement exclusif — connecté → uniquement cercle avatar (initiale) + nom, le tout dans le lien `a.auth-user-link` vers `account.html` (+ `aria-current="page"` sur cette page) + bouton « Déconnexion » ; l'icône personnage n'est plus rendue (ancien lien `auth-account-link` supprimé). Déconnecté → uniquement l'icône personnage `.auth-button` (ouvre la modale). Ajout du helper `escapeHtml()` (anti-XSS sur nom/initiale).
+- **`public/css/layout.css`** : suppression des règles `.auth-user` et `.auth-account-link` (devenues obsolètes) ; ajout `.auth-user-link` (flex, hover, `aria-current`) ; responsive mobile : `.auth-account-link` retiré de la règle padding et `.auth-user-link { padding: 4px }` ajouté.
+- **`tests/auth-nav.test.js`** (nouveau) : test Node sans dépendance (shim DOM + `vm`) vérifiant les 2 états connecté/déconnecté + cas `account.html`.
 
 ## 3) Commandes / tests qui fonctionnent
-- `node --check public/js/settings.js` → OK ; `node --check public/js/auth.js` → OK.
-- Variables CSS utilisées (`--color-primary-soft`, `--shadow-md`, `--radius-md`) vérifiées dans `base.css`.
+- `node --check public/js/auth.js` → OK ; `node --check tests/auth-nav.test.js` → OK.
+- `node tests/auth-nav.test.js` → 3 tests passés (aucun doublon dans les deux états).
+- Aucune référence orpheline à `auth-account-link` dans `public/`.
 
 ## 4) Prochaine étape exacte
-Ouvrir le site, cliquer sur ⚙️ et vérifier l'entrée « espace client » connecté vs déconnecté (modale de connexion → redirection `account.html`), sur desktop et mobile.
+Ouvrir le site (ex. `npm start`) et vérifier visuellement le header connecté vs déconnecté sur desktop et mobile (avatar seul en mode connecté, icône personnage seule en mode déconnecté).
 
 ## Dernière demande
-Ajouter un lien « Mon compte / Mes commandes » vers `account.html` dans le menu Paramètres (⚙️) de toutes les pages, avec gestion connecté/déconnecté.
+Supprimer le doublon icône personnage / avatar lettre du bouton compte du header avec affichage conditionnel exclusif connecté vs déconnecté.

@@ -1,19 +1,20 @@
 # HANDOFF — TechShop
 
 ## 1) Objectif actuel
-Migration de la persistance vers PostgreSQL : TERMINÉ côté code. Il ne reste qu'à fournir une base PostgreSQL joignable (aucune n'écoute sur localhost:5432 actuellement) pour le test de démarrage complet.
+Traduction de la page checkout (allemand → français) : TERMINÉ et vérifié. Migration PostgreSQL précédente : code terminé, en attente d'une base PostgreSQL joignable pour le test de démarrage.
 
 ## 2) Ce qui vient d'être fait + fichiers modifiés
-- **Constat** : `db.js` et `server.js` étaient déjà entièrement migrés (pool `pg`, `initDb()`, 5 tables `users/products/orders/order_items/tickets`, seed produits + admin par défaut via scrypt, toutes les routes en SQL paramétré, transaction checkout, aucun résidu `fs`/JSON — grep vérifié). `pg ^8.23.1` installé.
-- **`.env.example`** : ajout de la section PostgreSQL (`DATABASE_URL=postgres://user:password@localhost:5432/techshop` + `ADMIN_USERNAME`/`ADMIN_PASSWORD` optionnels documentés).
-- **`.env`** : ajout de `DATABASE_URL=postgres://postgres:postgres@localhost:5432/techshop` (placeholder à ajuster) + options admin commentées.
+- **`public/checkout.html`** : traduction intégrale en français (`lang="fr"`, meta description, aria-labels, « Vos coordonnées », Prénom/Nom/Adresse/Code postal/Ville/Pays/Téléphone, pays en français avec `France` par défaut, CTA « Valider la commande », réassurance « À l'étape suivante… » / « Paiement 100 % sécurisé · Données chiffrées », séparateur « Ou »). Mise en page, IDs et classes inchangés.
+- **`public/js/checkout.js`** : messages traduits (« Veuillez remplir ce champ. », « Veuillez saisir une adresse e-mail valide. », « Envoi en cours… », « Veuillez corriger les champs signalés. », « Votre panier est vide. », « Erreur inconnue. », « ✅ Commande validée ! Redirection… »). Logique inchangée.
+- Rappel (tour précédent) : `db.js`/`server.js` déjà migrés PostgreSQL ; `.env` et `.env.example` complétés avec `DATABASE_URL`.
 
 ## 3) Commandes / tests qui fonctionnent
-- `node --check db.js` → OK ; `node --check server.js` → OK.
+- `node --check public/js/checkout.js` → OK ; `node --check db.js` / `node --check server.js` → OK.
+- Grep allemand (mots précis + caractères ä/ö/ü/ß via codes unicode) sur `checkout.html` et `checkout.js` → aucun résultat.
 - Test TCP localhost:5432 → KO (pas de PostgreSQL local), donc `npm start` échouera tant que `DATABASE_URL` ne pointe pas vers une base existante.
 
 ## 4) Prochaine étape exacte
-Démarrer/installer PostgreSQL, créer la base `techshop` (`CREATE DATABASE techshop;`), ajuster `DATABASE_URL` dans `.env`, puis `npm start` et vérifier les logs `[db] Schéma PostgreSQL vérifié/créé.`, `[db] Catalogue initial inséré : 8 produits.` et le compte admin (mot de passe affiché en console si `ADMIN_PASSWORD` absent).
+Optionnel : traduire le message allemand restant côté serveur dans `server.js` (~ligne 1332, `'Zahlungsmethode nicht unterstützt.'`, affiché au client si le moyen de paiement est rejeté), puis test navigateur de `/checkout.html`.
 
 ## Dernière demande
-Vérifier l'existant puis finaliser la migration PostgreSQL (db.js, server.js, seed, .env.example, node --check).
+Traduire intégralement checkout.html et checkout.js de l'allemand vers le français sans toucher à la mise en page ni à la logique.

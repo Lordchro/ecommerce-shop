@@ -141,9 +141,9 @@
       var message = '';
 
       if (value === '') {
-        message = 'Bitte dieses Feld ausfüllen.';
+        message = 'Veuillez remplir ce champ.';
       } else if (field.valid && !field.valid(value)) {
-        message = 'Bitte gib eine gültige E-Mail-Adresse ein.';
+        message = 'Veuillez saisir une adresse e-mail valide.';
       }
 
       setFieldError(field.id, message);
@@ -175,7 +175,7 @@
     if (loading) {
       submitInner.innerHTML =
         '<span class="co-spinner" aria-hidden="true"></span>' +
-        '<span class="co-cta-label">Wird gesendet…</span>';
+        '<span class="co-cta-label">Envoi en cours…</span>';
     } else {
       submitInner.innerHTML = idleInnerHtml;
     }
@@ -189,7 +189,7 @@
     // 1) Validation client des champs obligatoires
     var firstInvalid = validateForm();
     if (firstInvalid) {
-      setStatus('Bitte korrigiere die markierten Felder.', 'is-error');
+      setStatus('Veuillez corriger les champs signalés.', 'is-error');
       document.getElementById(firstInvalid).focus();
       return;
     }
@@ -197,7 +197,7 @@
     // 2) Le panier doit contenir au moins un article (exigence du backend)
     var cart = loadCart();
     if (cart.length === 0) {
-      setStatus('Dein Warenkorb ist leer.', 'is-error');
+      setStatus('Votre panier est vide.', 'is-error');
       return;
     }
 
@@ -252,7 +252,7 @@
       })
       .then(function (result) {
         if (!result.ok) {
-          throw new Error(result.data.error || 'Unbekannter Fehler.');
+          throw new Error(result.data.error || 'Erreur inconnue.');
         }
         // Succès : sauvegarde de la commande pour l'écran de confirmation
         // (sessionStorage, même origine), panier vidé, badge mis à jour,
@@ -260,7 +260,7 @@
         sessionStorage.setItem('lastOrder', JSON.stringify(result.data));
         localStorage.setItem(CART_STORAGE_KEY, '[]');
         renderCartBadge();
-        setStatus('✅ Bestellung erfolgreich! Weiterleitung…', 'is-success');
+        setStatus('✅ Commande validée ! Redirection…', 'is-success');
         setTimeout(function () {
           window.location.href =
             'confirmation.html?order=' + encodeURIComponent(result.data.id);

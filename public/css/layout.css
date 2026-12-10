@@ -96,16 +96,17 @@
   font-size: .95rem;
   padding: 8px 6px;
 }
+/* Bouton recherche : loupe SVG discrète, sans fond coloré (icône monochrome) */
 .search-button {
   width: 34px; height: 34px;
   border: 0;
   border-radius: 50%;
-  background: var(--color-primary);
-  color: #fff;
+  background: transparent;
+  color: var(--color-muted);
   display: grid; place-items: center;
+  transition: color var(--transition), background var(--transition);
 }
-.header-top .search-button { background: var(--color-primary-dark); }
-.search-button:hover { background: var(--color-primary-dark); }
+.search-button:hover { color: var(--color-text); background: var(--color-primary-soft); }
 
 /* Actions : paramètres + compte (slot auth.js) + panier, alignées à droite.
    Ordre visuel garanti par `order` car auth.js injecte son slot en tête du DOM. */
@@ -125,55 +126,49 @@
 }
 .admin-link:hover { color: var(--color-primary); }
 
-/* Bouton panier + badge compteur */
+/* Bouton panier : icône seule compacte (40x40) + badge compteur en haut à droite */
 .cart-button {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
-  border-radius: var(--radius-pill);
-  padding: 8px 16px;
-  font-weight: 600;
-  transition: border-color var(--transition);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  transition: border-color var(--transition), box-shadow var(--transition);
 }
 .cart-button:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
 .cart-count {
-  min-width: 22px; height: 22px;
+  position: absolute;
+  top: -7px; right: -7px;
+  min-width: 18px; height: 18px;
   display: grid; place-items: center;
-  border-radius: 50%;
+  border-radius: 9999px;
   background: var(--color-primary);
   color: #fff;
-  font-size: .75rem;
+  font-size: .68rem;
   font-weight: 700;
-  padding: 0 5px;
+  line-height: 1;
+  padding: 0 4px;
 }
 /* Animation discrète lors du changement de compteur (classe ajoutée par JS) */
 .cart-count.bump { animation: bump .35s ease; }
 @keyframes bump { 40% { transform: scale(1.35); } }
 
-/* Bouton paramètres du header (pilule icône + libellé court) */
+/* Bouton paramètres du header : icône seule compacte (40x40) */
 .settings-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--color-surface);
-  padding: 8px 16px;
-  font-size: 1.05rem;
-  font-weight: 600;
+  color: var(--color-text);
   line-height: 1;
   transition: border-color var(--transition), box-shadow var(--transition);
 }
 .settings-button:hover {
   border-color: var(--color-primary);
   box-shadow: var(--shadow-sm);
-}
-.header-action-label {
-  font-size: .9rem;
-  font-weight: 600;
 }
 
 /* ==================== HEADER — BARRE DE CATÉGORIES (étage 2) ==================== */
@@ -707,16 +702,12 @@
   gap: 10px;
 }
 .auth-button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
-  border-radius: var(--radius-pill);
-  padding: 8px 16px;
-  font-weight: 600;
-  font-size: .9rem;
-  white-space: nowrap;
+  border-radius: var(--radius-md);
+  color: var(--color-text);
   transition: border-color var(--transition), box-shadow var(--transition);
 }
 .auth-button:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
@@ -748,18 +739,15 @@
   text-decoration: underline;
 }
 .auth-logout:hover { color: var(--color-danger); }
-/* Lien « Mon compte » → espace client (account.html), affiché quand connecté */
+/* Lien « Mon compte » (icône seule) → espace client (account.html),
+   affiché quand connecté */
 .auth-account-link {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
-  border-radius: var(--radius-pill);
-  padding: 8px 14px;
-  font-weight: 600;
-  font-size: .88rem;
-  white-space: nowrap;
+  border-radius: var(--radius-md);
+  color: var(--color-text);
   transition: border-color var(--transition), box-shadow var(--transition);
 }
 .auth-account-link:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
@@ -895,12 +883,12 @@
     justify-self: stretch;
   }
   .logo-text { display: none; }
-  .cart-label, .admin-link, .header-action-label { display: none; }
+  .admin-link { display: none; }
   .auth-user-name { display: none; }
-  .auth-account-label { display: none; } /* icône seule sur mobile */
   .header-actions { gap: 8px; margin-left: auto; }
-  /* Espacements resserrés mais cibles cliquables préservées (≥ 36px de haut) */
-  .settings-button, .cart-button, .auth-button { padding: 8px 12px; }
+  /* Boutons icônes seules : taille fixe 40x40, aucun padding supplémentaire,
+     cibles cliquables préservées (≥ 36px de haut) */
+  .settings-button, .cart-button, .auth-button, .auth-account-link { padding: 0; }
 
   /* Étage 2 : catégories sur une ligne à défilement horizontal fluide,
      « Trier par » sur sa propre ligne (plus de chevauchement sticky). */

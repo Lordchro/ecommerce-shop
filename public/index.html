@@ -42,19 +42,32 @@
           placeholder="Rechercher un produit…"
           aria-label="Rechercher un produit"
         />
-        <button type="submit" class="search-button" aria-label="Lancer la recherche">🔍</button>
+        <button type="submit" class="search-button" aria-label="Lancer la recherche" title="Lancer la recherche">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+          </svg>
+        </button>
       </form>
 
       <!-- Actions : Paramètres/Devise, Compte (slot injecté par auth.js en tête),
-           Panier avec badge (tout à droite) -->
+           Panier avec badge (tout à droite) — icônes seules, sans libellé texte -->
       <nav class="header-actions">
-        <button type="button" class="settings-button" id="settings-button" aria-label="Ouvrir les paramètres (thème, langue, devise)" title="Paramètres / Devise">
-          <span aria-hidden="true">⚙️</span>
-          <span class="header-action-label">Paramètres</span>
+        <button type="button" class="settings-button" id="settings-button" aria-label="Ouvrir les paramètres (thème, langue, devise)" title="Paramètres">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
         </button>
-        <button type="button" class="cart-button" id="cart-button" aria-label="Ouvrir le panier">
-          <span aria-hidden="true">🛒</span>
-          <span class="cart-label">Panier</span>
+        <button type="button" class="cart-button" id="cart-button" aria-label="Ouvrir le panier" title="Panier">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="9" cy="20" r="1.4"></circle>
+            <circle cx="18" cy="20" r="1.4"></circle>
+            <path d="M2.5 3.5h3l2.6 12.1a1.6 1.6 0 0 0 1.6 1.3h8.4a1.6 1.6 0 0 0 1.6-1.3L21.5 7.5H6.6"></path>
+          </svg>
           <span class="cart-count" id="cart-count">0</span>
         </button>
       </nav>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conditions Générales de Vente – TechShop</title>
+  <meta name="description" content="TechShop : Conditions Générales de Vente — prix, commande, paiement, livraison, rétractation, garanties et litiges." />
+  <!-- Styles fractionnés : variables/reset (base) → header/footer (layout) → page info -->
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/info.css" />
+  <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('techshop-settings') || '{}');
+        if (s && s.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        if (s && s.language) document.documentElement.lang = s.language;
+      } catch (e) { /* réglages illisibles : thème par défaut */ }
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ============================ HEADER ============================ -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">
+        <span class="logo-mark" aria-hidden="true">⚡</span>
+        <span class="logo-text">TechShop</span>
+      </a>
+      <nav class="header-actions">
+        <a href="index.html" class="admin-link">← Retour à la boutique</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============================ CONTENU ============================ -->
+  <main class="info-page">
+    <h1>📋 Conditions Générales de Vente</h1>
+    <p class="info-subtitle">
+      Les présentes CGV régissent la vente des produits TechShop aux
+      consommateurs. Toute commande implique l'acceptation pleine et entière
+      des présentes conditions.
+    </p>
+
+    <section class="info-card">
+      <h2>💶 Article 1 — Prix</h2>
+      <ul>
+        <li>Les prix sont indiqués en <strong>euros (€)</strong>, toutes taxes comprises (TVA applicable).</li>
+        <li>Les prix des produits en solde affichent le pourcentage de réduction appliqué au prix normal.</li>
+        <li>Les frais de livraison éventuels sont indiqués avant la validation de la commande.</li>
+        <li>TechShop se réserve le droit de modifier ses prix à tout moment ; les produits restent facturés au prix en vigueur lors de la validation de la commande.</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>🛒 Article 2 — Commande</h2>
+      <ul>
+        <li>Le client passe commande via le site ; un récapitulatif du panier est présenté avant validation.</li>
+        <li>La commande est confirmée par e-mail ; un compte client est créé à partir de son adresse e-mail.</li>
+        <li>La disponibilité et les niveaux de stock sont affichés en temps réel ; une commande est acceptée sous réserve de disponibilité.</li>
+        <li>Le client peut consulter l'état de ses commandes depuis son espace client.</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>💳 Article 3 — Paiement</h2>
+      <ul>
+        <li>Le paiement est exigé au moment de la commande, par carte bancaire ou moyen de paiement sécurisé.</li>
+        <li>Le paiement est traité par un prestataire de paiement sécurisé — voir la page <a href="paiement-securise.html" class="feature-link">Paiement sécurisé</a>.</li>
+        <li>En cas de refus du paiement, la commande n'est pas validée.</li>
+      </ul>
+    </section>
+    <section class="info-card">
+      <h2>🚚 Article 4 — Livraison</h2>
+      <ul>
+        <li>Livraison en France métropolitaine et pays desservis par nos transporteurs partenaires.</li>
+        <li>Les délais indicatifs sont communiqués au moment de la commande ; détails dans la <a href="livraison.html" class="feature-link">politique de livraison</a>.</li>
+        <li>Les risques sont transférés au client à la remise des produits ; toute livraison endommagée doit être signalée sous 48 h au transporteur et à TechShop.</li>
+      </ul>
+    </section>
+
+    <div class="info-highlight">
+      <span aria-hidden="true">↩️</span>
+      Droit de rétractation de 14 jours (légal) — porté à 30 jours par TechShop, gratuitement et sans justification.
+    </div>
+
+    <section class="info-card">
+      <h2>↩️ Article 5 — Rétractation (14 / 30 jours)</h2>
+      <ul>
+        <li>Conformément à la loi, le consommateur dispose de <strong>14 jours calendaires</strong> à compter de la réception pour se rétracter sans motif.</li>
+        <li>TechShop accorde volontairement un délai commercial étendu de <strong>30 jours</strong>, retour gratuit avec étiquette prépayée.</li>
+        <li>Le remboursement intégral est effectué sous 5 jours ouvrés après réception du produit retourné, sur le moyen de paiement initial.</li>
+        <li>Conditions et procédure détaillées dans la page <a href="retours.html" class="feature-link">Retours</a>.</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>🛡️ Article 6 — Garanties</h2>
+      <ul>
+        <li>Tous les produits bénéficient de la <strong>garantie légale de conformité</strong> (2 ans pour les produits neufs) et de la <strong>garantie contre les vices cachés</strong>.</li>
+        <li>Les produits sous garantie fabricante conservent la garantie commerciale du fabricant selon ses conditions.</li>
+        <li>Pour faire valoir un droit, contactez notre <a href="support.html" class="feature-link">support client</a> en indiquant le numéro de commande.</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>⚖️ Article 7 — Litiges & droit applicable</h2>
+      <ul>
+        <li>Les présentes CGV sont soumises au droit français.</li>
+        <li>En cas de litige, le client s'adresse d'abord au support TechShop pour solution amiable.</li>
+        <li>À défaut d'accord amiable, le <strong>médiateur de la consommation</strong> compétent peut être saisi.</li>
+        <li>Le client peut également recourir à la plateforme de règlement en ligne des litiges de la Commission européenne : <em>https://ec.europa.eu/consumers/odr</em>.</li>
+      </ul>
+    </section>
+
+    <a href="index.html" class="btn btn-ghost info-back">← Retour à la boutique</a>
+  </main>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>© 2026 TechShop — Boutique de démonstration.</p>
+      <nav class="footer-links" aria-label="Liens de bas de page">
+        <a href="index.html">Accueil</a>
+        <a href="support.html">Support client</a>
+        <a href="mentions-legales.html">Mentions légales</a>
+        <a href="cgv.html">CGV</a>
+        <a href="confidentialite.html">Confidentialité</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="js/settings.js"></script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retour sous 30 jours – TechShop</title>
+  <meta name="description" content="TechShop : retour sous 30 jours, gratuit et sans justification. Procédure, délais de remboursement et conditions." />
+  <!-- Styles fractionnés : variables/reset (base) → header/footer (layout) → page info -->
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/info.css" />
+  <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('techshop-settings') || '{}');
+        if (s && s.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        if (s && s.language) document.documentElement.lang = s.language;
+      } catch (e) { /* réglages illisibles : thème par défaut */ }
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ============================ HEADER ============================ -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">
+        <span class="logo-mark" aria-hidden="true">⚡</span>
+        <span class="logo-text">TechShop</span>
+      </a>
+      <nav class="header-actions">
+        <a href="index.html" class="admin-link">← Retour à la boutique</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============================ CONTENU ============================ -->
+  <main class="info-page">
+    <h1>↩️ Retour sous 30 jours</h1>
+    <p class="info-subtitle">
+      Vous avez 30 jours après la réception pour retourner un produit, gratuitement
+      et sans justification.
+    </p>
+
+    <div class="info-highlight">
+      <span aria-hidden="true">✅</span>
+      Retour à notre charge — étiquette prépayée fournie dans un clic.
+    </div>
+
+    <section class="info-card">
+      <h2>Comment faire une retour ?</h2>
+      <ul>
+        <li><strong>1.</strong> Connectez-vous et indiquez le produit à retourner dans votre espace client.</li>
+        <li><strong>2.</strong> Téléchargez l'étiquette de retour prépayée générée automatiquement.</li>
+        <li><strong>3.</strong> Déposez le colis au point relais ou en bureau de poste choisi.</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>Conditions de retour</h2>
+      <ul>
+        <li>Produit retourné dans son <strong>emballage d'origine</strong>, complet et non endommagé.</li>
+        <li>Accessoires et documentation inclus (câbles, manuel, coque éventuelle).</li>
+        <li>Produit doit être désactivé / déconnecté de votre compte personnel.</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>Remboursement</h2>
+      <ul>
+        <li>Remboursement intégral sous <strong>5 jours ouvrés</strong> après réception du colis.</li>
+        <li>Remboursement sur le moyen de paiement initial (aucun avoir forcé).</li>
+        <li>Échange contre une autre couleur ou un autre modèle possible sans surcoût.</li>
+      </ul>
+      <p>
+        Besoin d'aide ? Consultez la <a href="livraison.html" class="feature-link">politique de livraison</a>
+        ou écrivez à notre <a href="support.html" class="feature-link">support client</a>.
+      </p>
+    </section>
+
+    <a href="index.html" class="btn btn-ghost info-back">← Retour à la boutique</a>
+  </main>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>© 2026 TechShop — Boutique de démonstration.</p>
+      <nav class="footer-links" aria-label="Liens de bas de page">
+        <a href="index.html">Accueil</a>
+        <a href="support.html">Support client</a>
+        <a href="mentions-legales.html">Mentions légales</a>
+        <a href="cgv.html">CGV</a>
+        <a href="confidentialite.html">Confidentialité</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="js/settings.js"></script>
+</body>
+</html>

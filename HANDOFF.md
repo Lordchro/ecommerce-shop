@@ -1,20 +1,23 @@
 # HANDOFF — TechShop
 
 ## 1) Objectif actuel
-Supprimer la barre blanche vide affichée sous la grille Bento (au-dessus du footer) — TERMINÉ et validé par l'utilisateur.
+Préparation mise en ligne — pages légales + configuration d'hébergement : TERMINÉ.
 
 ## 2) Ce qui vient d'être fait + fichiers modifiés
-- **`public/js/catalog.js`** (fonction `applyViewMode`, ~L288-296) : ajout de `if (filtersBarEl) filtersBarEl.hidden = showBento;` → la barre de filtres entière est masquée en vue Bento (avant, seul `#product-count` était masqué, laissant un rectangle blanc vide).
-- **`public/index.html`** (L107) : ajout de l'attribut `hidden` sur `<div class="filters-bar">` → pas de flash de la barre vide au chargement (le JS la retire en vue catalogue).
-- Cause racine rappelée : `.filters-bar` (shop.css L64-76) a fond blanc + bordure + padding + ombre.
-- Chemin d'erreur API (catalog.js L110-123) : barre laissée masquée, cohérent (message d'erreur affiché dans la grille).
+- **Pages légales créées** (même header/footer/CSS `info.css` que `retours.html`) : `public/mentions-legales.html` (éditeur, hébergeur, contact, PI avec champs `[À COMPLÉTER]`), `public/cgv.html` (7 articles : prix, commande, paiement, livraison, rétractation 14/30 j, garanties, litiges), `public/confidentialite.html` (RGPD : données, cookies/localStorage, conservation, droits).
+- **Footers mis à jour** : `index.html`, `livraison.html`, `paiement-securise.html`, `retours.html`, `reviews.html`, `support.html` → liens Mentions légales / CGV / Confidentialité ajoutés.
+- **`server.js`** : middleware d'en-têtes de sécurité (nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, HSTS si production) ; `PORT = process.env.PORT || 3000` déjà présent.
+- **`package.json`** : ajout `"engines": { "node": ">=18.0.0" }` (script `start` déjà présent).
+- **Fichiers hébergement créés** : `ecosystem.config.js` (PM2), `Dockerfile` (node:18-alpine, USER node, volume `data/` conseillé), `.dockerignore`.
 
 ## 3) Commandes / tests qui fonctionnent
-- `node --check public/js/catalog.js` → syntaxe OK.
-- Logique vérifiée : `applyViewMode()` appelée au filtrage (L214) et au retour accueil (`resetToBentoView`, L325).
+- `node --check server.js` + `node --check ecosystem.config.js` : OK ; `package.json` JSON valide.
+- Aucun chemin absolu `C:\...` codé en dur dans le projet.
+- Serveur démarré : `/mentions-legales.html`, `/cgv.html`, `/confidentialite.html`, `/index.html` → **200 OK** avec `X-Content-Type-Options: nosniff`.
+- Balises HTML équilibrées sur les 3 nouvelles pages (section/ul/main/footer).
 
 ## 4) Prochaine étape exacte
-Aucune — tâche terminée et validée, en attente de la prochaine demande.
+Remplir les champs `[À COMPLÉTER]` de `public/mentions-legales.html` (identité, SIRET, hébergeur, e-mail), puis déployer (Render/Railway : `npm start` ; VPS : `pm2 start ecosystem.config.js` ; conteneur : `docker build -t techshop .`).
 
 ## Dernière demande
-Validation de la correction de la barre blanche vide sous la grille Bento (étapes 1 et 2).
+Ajouter les pages légales (mentions, CGV, confidentialité/RGPD), les liens footer et la configuration d'hébergement (PORT, engines, PM2, Docker, en-têtes de sécurité) sans changer le design.

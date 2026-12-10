@@ -4,7 +4,8 @@
    - État persisté dans localStorage (clé 'cart')
    - Ajout, suppression, changement de quantité (respect du stock)
    - Calcul des totaux, mise à jour du badge du header (+ animation)
-   - Tiroir latéral du panier et modale de commande (POST /api/orders)
+   - Tiroir latéral du panier ; « Passer la commande » redirige vers la
+     page checkout.html (checkout.js lit le même panier depuis localStorage)
    Expose window.Cart pour les autres scripts (catalog.js).
    Ordre de chargement : settings.js → cart.js → catalog.js
    Même clé localStorage ('cart') et même format d'article que
@@ -54,13 +55,6 @@
   const cartCountEl = document.getElementById('cart-count');
   const cartTotalEl = document.getElementById('cart-total');
   const checkoutButton = document.getElementById('checkout-button');
-  const checkoutModal = document.getElementById('checkout-modal');
-  const checkoutCloseButton = document.getElementById('checkout-close');
-  const checkoutCancelButton = document.getElementById('checkout-cancel');
-  const checkoutForm = document.getElementById('checkout-form');
-  const checkoutCountEl = document.getElementById('checkout-count');
-  const checkoutTotalEl = document.getElementById('checkout-total');
-  const checkoutSuccessEl = document.getElementById('checkout-success');
 
   let cart = loadCart();
 
@@ -112,6 +106,8 @@
         image: product.image,
         stock: stock,
         quantity: 1,
+        // Couleur éventuelle transmise par la fiche produit (sinon vide)
+        color: product.color || '',
       });
     }
 
@@ -178,10 +174,18 @@
       const name = document.createElement('div');
       name.className = 'cart-item-name';
       name.textContent = item.name;
+      info.append(name);
+      // Couleur choisie sur la fiche produit (si présente)
+      if (item.color) {
+        const colorEl = document.createElement('div');
+        colorEl.className = 'cart-item-variant';
+        colorEl.textContent = 'Couleur : ' + item.color;
+        info.append(colorEl);
+      }
       const price = document.createElement('div');
       price.className = 'cart-item-price';
       price.textContent = formatPrice(item.price) + ' × ' + item.quantity;
-      info.append(name, price);
+      info.append(price);
 
       const qty = document.createElement('div');
       qty.className = 'cart-item-qty';
@@ -253,112 +257,14 @@
   cartCloseButton.addEventListener('click', closeCart);
   cartOverlay.addEventListener('click', closeCart);
 
-  /* ---------- Commande (checkout) ---------- */
+  /* ---------- Commande (redirection vers la page checkout) ---------- */
 
-  function openCheckout() {
+  // « Passer la commande » : le panier est déjà persisté dans localStorage
+  // (clé 'cart', saveCart() à chaque modification), donc checkout.js le
+  // retrouve tel quel. On redirige seulement si le panier n'est pas vide.
+  checkoutButton.addEventListener('click', function () {
     if (cart.length === 0) return;
-    checkoutSuccessEl.hidden = true;
-    checkoutForm.reset();
-    ['error-customerName', 'error-customerEmail', 'error-customerAddress']
-      .forEach(function (id) {
-        document.getElementById(id).textContent = '';
-      });
-    checkoutCountEl.textContent = cartTotalQuantity();
-    checkoutTotalEl.textContent = formatPrice(cartTotalPrice());
-
-    checkoutModal.hidden = false;
-    void checkoutModal.offsetWidth; // force le reflow pour la transition
-    checkoutModal.classList.add('is-open');
-    closeCart();
-  }
-
-  function closeCheckout() {
-    checkoutModal.classList.remove('is-open');
-    setTimeout(function () {
-      checkoutModal.hidden = true;
-    }, 250);
-  }
-
-  checkoutButton.addEventListener('click', openCheckout);
-  checkoutCloseButton.addEventListener('click', closeCheckout);
-  checkoutCancelButton.addEventListener('click', closeCheckout);
-
-  /** Valide les champs du formulaire de commande. */
-  function validateCheckoutForm() {
-    const fields = [
-      {
-        inputId: 'customer-name',
-        errorId: 'error-customerName',
-        valid: function (v) { return v.length >= 2; },
-      },
-      {
-        inputId: 'customer-email',
-        errorId: 'error-customerEmail',
-        valid: function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); },
-      },
-      {
-        inputId: 'customer-address',
-        errorId: 'error-customerAddress',
-        valid: function (v) { return v.length >= 5; },
-      },
-    ];
-
-    let ok = true;
-    fields.forEach(function (field) {
-      const input = document.getElementById(field.inputId);
-      const errorEl = document.getElementById(field.errorId);
-      if (!field.valid(input.value.trim())) {
-        errorEl.textContent = 'Champ invalide.';
-        ok = false;
-      } else {
-        errorEl.textContent = '';
-      }
-    });
-    return ok;
-  }
-
-  // Soumission de la commande : POST /api/orders
-  checkoutForm.addEventListener('submit', function (e) {
-    e.preventDefault();
-    if (cart.length === 0 || !validateCheckoutForm()) return;
-
-    const payload = {
-      items: cart.map(function (item) {
-        return { id: item.id, quantity: item.quantity };
-      }),
-      customer: {
-        name: document.getElementById('customer-name').value.trim(),
-        email: document.getElementById('customer-email').value.trim(),
-        address: document.getElementById('customer-address').value.trim(),
-      },
-    };
-
-    fetch('/api/orders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-      .then(function (response) {
-        return response.json().then(function (data) {
-          return { ok: response.ok, data: data };
-        });
-      })
-      .then(function (result) {
-        if (!result.ok) {
-          throw new Error(result.data.error || 'Erreur inconnue.');
-        }
-        checkoutSuccessEl.hidden = false;
-        cart = [];
-        saveCart();
-        renderCart();
-        // Rafraîchit l'affichage du stock côté catalogue (catalog.js)
-        if (window.Catalog) window.Catalog.reload();
-        setTimeout(closeCheckout, 2500);
-      })
-      .catch(function (error) {
-        console.error('[commande] Erreur :', error);
-        alert('❌ ' + error.message);
-      });
+    window.location.href = 'checkout.html';
   });
 
   /* ---------- Paramètres (devise…) ---------- */

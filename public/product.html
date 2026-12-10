@@ -80,12 +80,14 @@
       <h1 id="product-title"></h1>
       <span id="product-badge" class="badge badge--category"></span>
 
-      <!-- Note / avis -->
-      <div class="rating-row" aria-label="Note et avis">
+      <!-- Note / avis : lien cliquable vers la page d'avis dédiée
+           (href complété par js/product.js avec ?id=<PRODUCT_ID>) -->
+      <a class="rating-row rating-link" id="rating-link" href="reviews.html"
+         aria-label="Voir les 128 avis clients">
         <span class="rating-stars" aria-hidden="true">★★★★<span class="rating-star-half">★</span></span>
         <span class="rating-value">4,5</span>
         <span class="rating-count">128 avis</span>
-      </div>
+      </a>
 
       <div class="price-row-detail">
         <p id="product-price" class="price"></p>
@@ -108,7 +110,7 @@
 
       <!-- Caractéristiques clés -->
       <ul class="feature-list">
-        <li>Livraison et retour gratuits</li>
+        <li><a href="livraison.html" class="feature-link">Livraison et retour gratuits</a></li>
         <li>Garantie constructeur 2 ans</li>
         <li>Matériaux premium, conception soignée</li>
         <li>Compatible avec tous les accessoires standard</li>
@@ -119,8 +121,8 @@
     <aside class="buy-box" aria-label="Options d'achat">
       <!-- Livraison / retour -->
       <div class="buy-shipping">
-        <p class="buy-shipping-line">🚚 <strong>Livraison et retour gratuits</strong></p>
-        <p class="buy-shipping-line">📦 Expédié sous 24 h — retour sous 30 jours</p>
+        <p class="buy-shipping-line">🚚 <a href="livraison.html" class="info-link"><strong>Livraison et retour gratuits</strong></a></p>
+        <p class="buy-shipping-line">📦 Expédié sous 24 h — <a href="retours.html" class="info-link">retour sous 30 jours</a></p>
       </div>
 
       <!-- Sélecteur de quantité (IDs conservés : cible de product.js) -->
@@ -138,8 +140,8 @@
 
       <!-- Badges de réassurance -->
       <div class="reassurance" aria-label="Réassurance">
-        <span class="reassurance-item">🔒 Paiement sécurisé</span>
-        <span class="reassurance-item">↩️ Retour sous 30 jours</span>
+        <a href="paiement-securise.html" class="reassurance-item reassurance-link">🔒 Paiement sécurisé</a>
+        <a href="retours.html" class="reassurance-item reassurance-link">↩️ Retour sous 30 jours</a>
       </div>
     </aside>
   </main>

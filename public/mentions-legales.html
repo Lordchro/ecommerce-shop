@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mentions légales – TechShop</title>
+  <meta name="description" content="TechShop : mentions légales — éditeur du site, hébergeur, contact et propriété intellectuelle." />
+  <!-- Styles fractionnés : variables/reset (base) → header/footer (layout) → page info -->
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/info.css" />
+  <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('techshop-settings') || '{}');
+        if (s && s.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        if (s && s.language) document.documentElement.lang = s.language;
+      } catch (e) { /* réglages illisibles : thème par défaut */ }
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ============================ HEADER ============================ -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">
+        <span class="logo-mark" aria-hidden="true">⚡</span>
+        <span class="logo-text">TechShop</span>
+      </a>
+      <nav class="header-actions">
+        <a href="index.html" class="admin-link">← Retour à la boutique</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============================ CONTENU ============================ -->
+  <main class="info-page">
+    <h1>⚖️ Mentions légales</h1>
+    <p class="info-subtitle">
+      Conformément à la loi n° 2004-575 du 21 juin 2004 pour la confiance en
+      l'économie (LCEN), vous trouverez ci-dessous les informations légales
+      relatives à l'éditeur, à l'hébergeur et à la propriété intellectuelle
+      du site TechShop.
+    </p>
+
+    <section class="info-card">
+      <h2>🏢 Éditeur du site</h2>
+      <ul>
+        <li><strong>Raison sociale :</strong>TechShop (Projet de démonstration)</li>
+        <li><strong>Forme juridique :</strong> Projet personnel / Portfolio (non commercial)</li>
+        <li><strong>Capital social :</strong> Non applicable</li>
+        <li><strong>Siège social :</strong> Stolberg (Rheinland), Allemagne</li>
+        <li><strong>N° SIREN / SIRET :</strong> Non applicable</li>
+        <li><strong>N° TVA intracommunautaire :</strong> Non applicable</li>
+        <li><strong>Directeur de la publication :</strong> takoubo romaric</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>🌐 Hébergeur</h2>
+      <ul>
+        <li><strong>Nom / raison sociale :</strong>Render Services, Inc.</li>
+        <li><strong>Adresse :</strong>525 Brannan St, Suite 300, San Francisco, CA 94107, États-Unis </li>
+        <li><strong>Téléphone :</strong>Support via formulaire en ligne</li>
+        <li><strong>Site web :</strong>https://render.com</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>✉️ Contact</h2>
+      <ul>
+        <li><strong>E-mail :</strong>romarictakoubo7@gmail.com</li>
+        <li><strong>Téléphone :</strong> +491789726677</li>
+        <li><strong>Formulaire de support :</strong> <a href="support.html" class="feature-link">support.html</a></li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>🧠 Propriété intellectuelle</h2>
+      <p>
+        L'ensemble du site TechShop (textes, visuels, logos, mise en page,
+        code source et architecture) est protégé par le Code de la propriété
+        intellectuelle. Toute reproduction, representation, modification,
+        exploitation, même partielle, est interdite sans autorisation écrite
+        préalable de l'éditeur, sauf exception prévue par la loi.
+      </p>
+      <p>
+        Les marques et logos cités appartiennent à leurs propriétaires
+        respectifs et sont mentionnés à titre informatif.
+      </p>
+    </section>
+
+    <div class="info-highlight">
+      <span aria-hidden="true">📄</span>
+      Consultez également nos <a href="cgv.html" class="feature-link">Conditions Générales de Vente</a>
+      et notre <a href="confidentialite.html" class="feature-link">Politique de confidentialité</a>.
+    </div>
+
+    <a href="index.html" class="btn btn-ghost info-back">← Retour à la boutique</a>
+  </main>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>© 2026 TechShop — Boutique de démonstration.</p>
+      <nav class="footer-links" aria-label="Liens de bas de page">
+        <a href="index.html">Accueil</a>
+        <a href="support.html">Support client</a>
+        <a href="mentions-legales.html">Mentions légales</a>
+        <a href="cgv.html">CGV</a>
+        <a href="confidentialite.html">Confidentialité</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="js/settings.js"></script>
+</body>
+</html>

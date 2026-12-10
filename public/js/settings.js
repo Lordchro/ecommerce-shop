@@ -457,7 +457,25 @@
     document.getElementById('show-orders').addEventListener('click', function () {
       const list = document.getElementById('orders-list');
       list.innerHTML = '<li class="pay-cards-empty">Chargement…</li>';
-      fetch('/api/orders', { headers: { Accept: 'application/json' } })
+      // La route /api/orders est protégée : on transmet le token du client
+      // (AuthStore) ou du compte admin (sessionStorage) selon le contexte.
+      const orderHeaders = { Accept: 'application/json' };
+      const clientToken =
+        window.AuthStore && window.AuthStore.getToken
+          ? window.AuthStore.getToken()
+          : null;
+      let adminToken = null;
+      try {
+        const adminSession = JSON.parse(
+          sessionStorage.getItem('techshop-admin-session')
+        );
+        adminToken = adminSession && adminSession.token;
+      } catch (err) {
+        adminToken = null;
+      }
+      const activeToken = clientToken || adminToken;
+      if (activeToken) orderHeaders.Authorization = 'Bearer ' + activeToken;
+      fetch('/api/orders', { headers: orderHeaders })
         .then(function (response) {
           if (!response.ok) throw new Error('HTTP ' + response.status);
           return response.json();

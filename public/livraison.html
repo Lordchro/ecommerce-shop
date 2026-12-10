@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Livraison et retour gratuits – TechShop</title>
+  <meta name="description" content="TechShop : livraison et retour gratuits sur toutes les commandes. Délais, transporteurs et conditions en clair." />
+  <!-- Styles fractionnés : variables/reset (base) → header/footer (layout) → page info -->
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/info.css" />
+  <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('techshop-settings') || '{}');
+        if (s && s.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        if (s && s.language) document.documentElement.lang = s.language;
+      } catch (e) { /* réglages illisibles : thème par défaut */ }
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ============================ HEADER ============================ -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">
+        <span class="logo-mark" aria-hidden="true">⚡</span>
+        <span class="logo-text">TechShop</span>
+      </a>
+      <nav class="header-actions">
+        <a href="index.html" class="admin-link">← Retour à la boutique</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============================ CONTENU ============================ -->
+  <main class="info-page">
+    <h1>🚚 Livraison et retour gratuits</h1>
+    <p class="info-subtitle">
+      Chez TechShop, la livraison et le retour sont toujours offerts — sans minimum
+      de commande et sans frais cachés.
+    </p>
+
+    <div class="info-highlight">
+      <span aria-hidden="true">✅</span>
+      Livraison standard offerte partout en France, Belgique, Luxembourg et Suisse.
+    </div>
+
+    <section class="info-card">
+      <h2>Délais de livraison</h2>
+      <ul>
+        <li><strong>Expédition sous 24 h</strong> ouvrées pour toute commande validée avant 14 h.</li>
+        <li>Livraison standard : <strong>2 à 4 jours ouvrés</strong> selon votre adresse.</li>
+        <li>Suivi de colis transmis par email dès la prise en charge par le transporteur.</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>Retours gratuits</h2>
+      <ul>
+        <li><strong>30 jours</strong> pour changer d'avis, retour à notre charge.</li>
+        <li>Étiquette de retour générée en un clic depuis votre espace client.</li>
+        <li>Remboursement intégral sous 5 jours ouvrés après réception du colis.</li>
+      </ul>
+      <p>
+        Consultez la page <a href="retours.html" class="feature-link">Retours</a>
+        pour la procédure complète.
+      </p>
+    </section>
+
+    <section class="info-card">
+      <h2>Zones et transporteurs</h2>
+      <p>
+        Nous expédions via nos partenaires-colis de référence avec remise en main propre
+        ou retrait en point relais. Les commandes partiellement en rupture sont expédiées
+        dès disponibilité, sans surcoût.
+      </p>
+    </section>
+
+    <a href="index.html" class="btn btn-ghost info-back">← Retour à la boutique</a>
+  </main>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>© 2026 TechShop — Boutique de démonstration.</p>
+      <nav class="footer-links" aria-label="Liens de bas de page">
+        <a href="index.html">Accueil</a>
+        <a href="support.html">Support client</a>
+        <a href="mentions-legales.html">Mentions légales</a>
+        <a href="cgv.html">CGV</a>
+        <a href="confidentialite.html">Confidentialité</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="js/settings.js"></script>
+</body>
+</html>

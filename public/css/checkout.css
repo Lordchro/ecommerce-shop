@@ -1,0 +1,372 @@
+/* ==========================================================================
+   TechShop — checkout.css
+   Page de commande (checkout.html) — style autonome, sans dépendance à
+   base.css : reproduit la maquette « checkout épuré » (fond crème, champs
+   blancs arrondis, CTA noir). Mobile-first, centrée sur desktop (max 480px).
+   ========================================================================== */
+
+/* ----------------------------- Variables locales ----------------------------- */
+:root {
+  --co-bg: #faf4ee;          /* Fond beige/crème chaud très doux */
+  --co-surface: #ffffff;     /* Header + champs + badges */
+  --co-border: #e5e0da;      /* Bordure fine gris clair */
+  --co-text: #333333;        /* Texte / placeholder gris foncé */
+  --co-muted: #8a857e;       /* Gris discret (séparateur, labels secondaires) */
+  --co-cta: #111111;         /* Bouton d'action principal */
+  --co-danger: #c0392b;      /* Erreurs de validation */
+  --co-radius: 10px;         /* Champs + CTA */
+  --co-gap: 12px;            /* Espacement régulier de la grille */
+  --co-header-h: 56px;       /* Hauteur du header fixe */
+  --co-field-h: 52px;        /* Hauteur confortable des champs */
+  --co-cta-h: 54px;          /* Hauteur du CTA */
+  --co-max-w: 480px;         /* Largeur max centrée sur desktop */
+}
+
+/* ----------------------------- Base & reset ----------------------------- */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+body {
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  background: var(--co-bg);
+  color: var(--co-text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  /* Le contenu ne doit pas passer sous le header fixe */
+  padding-top: var(--co-header-h);
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; cursor: pointer; }
+ul { list-style: none; }
+
+/* ============================ HEADER FIXE ============================ */
+.co-header {
+  position: fixed;
+  inset: 0 0 auto 0;              /* haut, gauche, droite */
+  z-index: 50;
+  height: var(--co-header-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  background: var(--co-surface);
+  border-bottom: 1px solid var(--co-border);
+}
+
+/* Bouton hamburger (3 barres) */
+.co-burger {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+}
+.co-burger:hover { background: rgba(0, 0, 0, .05); }
+.co-burger span {
+  display: block;
+  height: 2px;
+  width: 100%;
+  border-radius: 2px;
+  background: var(--co-text);
+}
+
+/* Nom de la boutique centré, majuscules épurées */
+.co-brand {
+  position: absolute;             /* centrage vrai, indépendamment des actions */
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--co-text);
+  white-space: nowrap;
+}
+
+/* Icônes loupe + panier (droite) */
+.co-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;              /* pousse le groupe à droite */
+}
+.co-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  color: var(--co-text);
+}
+.co-icon-btn:hover { background: rgba(0, 0, 0, .05); }
+
+/* Badge compteur du panier */
+.co-cart-badge {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--co-cta);
+  color: #fff;
+  font-size: .65rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Menu déroulé sous le header (hamburger) */
+.co-mobile-menu {
+  position: fixed;
+  top: var(--co-header-h);
+  left: 0;
+  right: 0;
+  z-index: 49;
+  display: flex;
+  flex-direction: column;
+  background: var(--co-surface);
+  border-bottom: 1px solid var(--co-border);
+  box-shadow: 0 12px 24px -12px rgba(15, 23, 42, .18);
+}
+.co-mobile-menu a {
+  padding: 14px 20px;
+  font-weight: 600;
+  border-top: 1px solid var(--co-border);
+}
+.co-mobile-menu a:hover { background: var(--co-bg); }
+/* ============================ CONTENU PRINCIPAL ============================ */
+.co-main {
+  max-width: var(--co-max-w);     /* ~480px, centré sur desktop */
+  margin: 0 auto;
+  padding: 28px 16px 64px;
+}
+
+/* Séparateur centré avec le texte « ODER » */
+.co-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  color: var(--co-muted);
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.co-divider::before,
+.co-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--co-border);
+}
+
+/* Titre de section : gauche, gras */
+.co-section-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  margin-bottom: 16px;
+}
+
+/* ----------------------------- Grille du formulaire ----------------------------- */
+.co-form {
+  display: grid;
+  gap: var(--co-gap);             /* espacement vertical régulier : 12px */
+}
+/* Lignes à 2 colonnes égales (50/50) */
+.co-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--co-gap);             /* espacement horizontal régulier : 12px */
+}
+
+.co-field { display: grid; gap: 6px; }
+.co-field label {
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--co-text);
+}
+
+/* Champs de saisie : blanc, bordure fine, coins 10px, hauteur 52px */
+.co-field input,
+.co-select select {
+  width: 100%;
+  height: var(--co-field-h);
+  padding: 0 14px;
+  background: var(--co-surface);
+  border: 1px solid var(--co-border);
+  border-radius: var(--co-radius);
+  font: inherit;
+  font-size: .95rem;
+  color: var(--co-text);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.co-field input::placeholder { color: var(--co-text); opacity: .55; }
+.co-field input:focus,
+.co-select select:focus {
+  outline: none;
+  border-color: var(--co-cta);
+  box-shadow: 0 0 0 3px rgba(17, 17, 17, .08);
+}
+
+/* Sélecteur de pays : flèche discrète à droite (SVG inline, appearance none) */
+.co-select { position: relative; }
+.co-select select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 40px;
+  cursor: pointer;
+}
+.co-select::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -6px;
+  border-right: 2px solid var(--co-muted);
+  border-bottom: 2px solid var(--co-muted);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+/* États de validation */
+.co-field input.is-invalid { border-color: var(--co-danger); }
+.co-error {
+  display: block;
+  min-height: 1em;
+  font-size: .75rem;
+  color: var(--co-danger);
+}
+
+/* ============================ CTA PRINCIPAL ============================ */
+.co-cta {
+  width: 100%;
+  height: var(--co-cta-h);
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--co-cta);
+  color: #fff;
+  border: none;
+  border-radius: var(--co-radius);
+  font-weight: 700;
+  font-size: .9rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  transition: background 150ms ease, opacity 150ms ease;
+}
+.co-cta:hover:not(:disabled) { background: #000; }
+.co-cta:disabled { opacity: .65; cursor: default; }
+.co-cta-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.co-cta-lock { font-size: 1rem; }
+
+/* Spinner du bouton pendant l'envoi */
+.co-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, .35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: co-spin 700ms linear infinite;
+}
+@keyframes co-spin { to { transform: rotate(360deg); } }
+
+/* Messages de statut sous le bouton */
+.co-status {
+  min-height: 1.2em;
+  text-align: center;
+  font-size: .85rem;
+  font-weight: 600;
+}
+.co-status.is-error { color: var(--co-danger); }
+.co-status.is-success { color: #1a7f4b; }
+
+/* ============================ RÉASSURANCE & PAIEMENTS ============================ */
+.co-reassurance {
+  margin-top: 28px;
+  text-align: center;
+}
+.co-reassure-line {
+  font-size: 13px;                /* texte gris moyen exigé */
+  color: var(--co-muted);
+}
+.co-reassure-soft { margin-top: 2px; opacity: .85; }
+
+/* Rangée de badges de paiement */
+.co-payments {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.co-badge {
+  height: 34px;
+  min-width: 54px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: var(--co-surface);
+  border: 1px solid var(--co-border);
+  border-radius: 6px;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .01em;
+  color: var(--co-text);
+}
+/* MB WAY centré sur sa propre rangée (passe à la ligne) */
+.co-badge-mbway-row { flex-basis: 100%; display: flex; justify-content: center; }
+.co-badge-mbway-row .co-badge-mbway { color: #005ca9; }
+
+/* Couleurs / traitements par marque (100 % CSS) */
+.co-badge-amex { background: #2e77bc; border-color: #2e77bc; }
+.co-badge-amex span { color: #fff; letter-spacing: .06em; }
+.co-badge-apple { color: #000; font-weight: 600; }
+.co-badge-bancontact { color: #00539b; }
+.co-badge-gpay b { font-weight: 700; }
+.gp-b { color: #4285f4; }
+.gp-r { color: #ea4335; }
+.gp-y { color: #fbbc05; }
+.gp-g { color: #34a853; }
+.co-badge-klarna { background: #ffb3c7; border-color: #ffb3c7; }
+.co-badge-klarna span { color: #17120f; }
+
+/* Mastercard : deux cercles qui se chevauchent */
+.co-badge-mc { position: relative; min-width: 54px; }
+.mc-circle {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  position: absolute;
+  top: 50%;
+  margin-top: -9px;
+}
+.mc-left { left: 12px; background: #eb001b; }
+.mc-right { left: 24px; background: #f79e1b; mix-blend-mode: multiply; }
+
+/* Respect de la préférence de mouvement réduit */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -164,10 +164,18 @@
       const name = document.createElement('div');
       name.className = 'cart-item-name';
       name.textContent = item.name;
+      info.append(name);
+      // Couleur choisie sur la fiche produit (si présente)
+      if (item.color) {
+        const colorEl = document.createElement('div');
+        colorEl.className = 'cart-item-variant';
+        colorEl.textContent = 'Couleur : ' + item.color;
+        info.append(colorEl);
+      }
       const price = document.createElement('div');
       price.className = 'cart-item-price';
       price.textContent = formatPrice(item.price) + ' × ' + item.quantity;
-      info.append(name, price);
+      info.append(price);
 
       const remove = document.createElement('button');
       remove.type = 'button';
@@ -201,6 +209,31 @@
 
   /** Dernier produit affiché (pour recalculer le prix au changement de devise). */
   let lastProduct = null;
+
+  /* ---------- État de la variante (couleur) sélectionnée ---------- */
+
+  // Couleur sélectionnée sur la fiche produit (transmise au panier).
+  let selectedColor = 'Noir';
+
+  /**
+   * Retourne l'image principale correspondant à une couleur donnée.
+   * - product.colorImages = { "Noir": url, "Argent": url, ... } si fourni ;
+   * - sinon product.imagesColors = [ { color, image }, ... ] ;
+   * - sinon : aucune variante image → la vue courante est conservée.
+   */
+  function getImageForColor(product, color) {
+    if (!product) return null;
+    if (product.colorImages && typeof product.colorImages === 'object') {
+      return product.colorImages[color] || null;
+    }
+    if (Array.isArray(product.imagesColors)) {
+      const found = product.imagesColors.find(function (v) {
+        return String(v.color).toLowerCase() === String(color).toLowerCase();
+      });
+      return (found && found.image) || null;
+    }
+    return null;
+  }
 
   /* ---------- Galerie : image principale + vignettes cliquables ---------- */
 
@@ -306,6 +339,46 @@
     // Galerie : grande image + vignettes cliquables
     buildGallery(product);
 
+    // Lien « 4,5 · 128 avis » : redirige vers la page d'avis du produit
+    const ratingLink = document.getElementById('rating-link');
+    if (ratingLink) {
+      ratingLink.href = 'reviews.html?id=' + encodeURIComponent(product.id);
+      ratingLink.setAttribute(
+        'aria-label',
+        'Voir les avis clients de ' + product.name
+      );
+    }
+
+    /* ---------- Sélecteur de couleur (boutons pilules) ---------- */
+    // Réinitialise la couleur sélectionnée à la pilule active par défaut
+    // (première pilule portant .is-active dans le HTML, sinon « Noir »).
+    const variantPills = Array.prototype.slice.call(
+      document.querySelectorAll('#variant-pills .variant-pill')
+    );
+    const defaultPill = variantPills.find(function (pill) {
+      return pill.classList.contains('is-active');
+    });
+    selectedColor = (defaultPill && defaultPill.dataset.variant) || 'Noir';
+
+    variantPills.forEach(function (pill) {
+      pill.setAttribute('aria-pressed', pill.classList.contains('is-active') ? 'true' : 'false');
+      pill.addEventListener('click', function () {
+        // La pilule cliquée devient active, les autres reviennent au défaut
+        variantPills.forEach(function (other) {
+          const active = other === pill;
+          other.classList.toggle('is-active', active);
+          other.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        selectedColor = pill.dataset.variant || selectedColor;
+
+        // Change l'image principale si une variante image existe pour cette
+        // couleur ; sinon, l'image courante est conservée.
+        const galleryImg = document.querySelector('#product-gallery img');
+        const colorImage = getImageForColor(product, selectedColor);
+        if (galleryImg && colorImage) galleryImg.src = colorImage;
+      });
+    });
+
     // Informations de base
     const titleEl = document.getElementById('product-title');
     const badgeEl = document.getElementById('product-badge');
@@ -359,9 +432,11 @@
       } else {
         addBtn.addEventListener('click', function () {
           const quantity = qtyInput ? parseInt(qtyInput.value, 10) || 1 : 1;
-          // Ajoute au panier avec le prix soldé si la solde est active.
+          // Ajoute au panier avec le prix soldé si la solde est active,
+          // ainsi que la couleur sélectionnée via le sélecteur de variantes.
           const cartProduct = Object.assign({}, product, {
             price: getSalePrice(product),
+            color: selectedColor,
           });
           const result = window.CartStore.addToCart(cartProduct, quantity);
           if (!result.ok) {
@@ -385,8 +460,10 @@
       } else {
         buyNowBtn.addEventListener('click', function () {
           const quantity = qtyInput ? parseInt(qtyInput.value, 10) || 1 : 1;
+          // La couleur sélectionnée est transmise avec l'article au panier.
           const cartProduct = Object.assign({}, product, {
             price: getSalePrice(product),
+            color: selectedColor,
           });
           const result = window.CartStore.addToCart(cartProduct, quantity);
           if (!result.ok) {

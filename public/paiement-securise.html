@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paiement sécurisé – TechShop</title>
+  <meta name="description" content="TechShop : paiements 100 % sécurisés, données chiffrées et moyens de paiement acceptées." />
+  <!-- Styles fractionnés : variables/reset (base) → header/footer (layout) → page info -->
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/info.css" />
+  <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('techshop-settings') || '{}');
+        if (s && s.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        if (s && s.language) document.documentElement.lang = s.language;
+      } catch (e) { /* réglages illisibles : thème par défaut */ }
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ============================ HEADER ============================ -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">
+        <span class="logo-mark" aria-hidden="true">⚡</span>
+        <span class="logo-text">TechShop</span>
+      </a>
+      <nav class="header-actions">
+        <a href="index.html" class="admin-link">← Retour à la boutique</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============================ CONTENU ============================ -->
+  <main class="info-page">
+    <h1>🔒 Paiement sécurisé</h1>
+    <p class="info-subtitle">
+      Toutes vos transactions sont protégées de bout en bout : vos données de paiement
+      ne sont jamais stockées sur nos serveurs.
+    </p>
+
+    <div class="info-highlight">
+      <span aria-hidden="true">✅</span>
+      Connexion chiffrée (HTTPS) et paiement traité par des prestataires certifiés PCI-DSS.
+    </div>
+
+    <section class="info-card">
+      <h2>Chiffrement et protection des données</h2>
+      <ul>
+        <li><strong>HTTPS / TLS</strong> sur l'ensemble du site : échanges illisibles pour des tiers.</li>
+        <li>Données bancaires tokenisées : TechShop n'a pas accès à votre numéro de carte.</li>
+        <li>Conformité <strong>RGPD</strong> : aucune revente de vos données personnelles.</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>Moyens de paiement acceptés</h2>
+      <ul>
+        <li>Cartes bancaires : Visa, Mastercard, American Express.</li>
+        <li>Paiement mobile : Apple Pay, Google Pay.</li>
+        <li>Solutions en ligne : PayPal, Klarna, MB WAY.</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>Vos droits en cas de litige</h2>
+      <ul>
+        <li>Confirmation de commande envoyée par email après chaque paiement.</li>
+        <li>Procédure de rétrofacturation (chargeback) accompagnée par notre support.</li>
+        <li>Assurance acheteur incluse sur l'ensemble des commandes.</li>
+      </ul>
+      <p>
+        Une question ? Contactez notre <a href="support.html" class="feature-link">support client</a>.
+      </p>
+    </section>
+
+    <a href="index.html" class="btn btn-ghost info-back">← Retour à la boutique</a>
+  </main>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>© 2026 TechShop — Boutique de démonstration.</p>
+      <nav class="footer-links" aria-label="Liens de bas de page">
+        <a href="index.html">Accueil</a>
+        <a href="support.html">Support client</a>
+        <a href="mentions-legales.html">Mentions légales</a>
+        <a href="cgv.html">CGV</a>
+        <a href="confidentialite.html">Confidentialité</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="js/settings.js"></script>
+</body>
+</html>

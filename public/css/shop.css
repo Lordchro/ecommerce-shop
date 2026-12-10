@@ -426,6 +426,52 @@
 .rating-value { font-weight: 700; }
 .rating-count { color: var(--color-muted); }
 
+/* Couleur de variante affichée dans le tiroir panier (« Couleur : Noir ») */
+.cart-item-variant {
+  font-size: .78rem;
+  color: var(--color-muted);
+  margin-top: 2px;
+}
+
+/* ---------- Liens cliquables (avis, livraison, réassurance) ----------
+   Rendus cliquables sans modifier l'apparence d'origine : couleur héritée,
+   pas de soulignement, curseur pointeur et léger effet au survol. */
+.rating-row.rating-link {
+  color: inherit;
+  text-decoration: none;
+  width: fit-content;               /* évite que le lien prenne toute la largeur */
+  border-radius: 6px;
+  transition: color var(--transition);
+}
+.rating-row.rating-link:hover .rating-count {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+.rating-row.rating-link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.info-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--transition);
+}
+.info-link:hover { color: var(--color-primary); text-decoration: underline; }
+.feature-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--transition);
+}
+.feature-link:hover { color: var(--color-primary); text-decoration: underline; }
+.reassurance-link {
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--transition);
+}
+.reassurance-link:hover { color: var(--color-primary); text-decoration: underline; }
+
 /* Sélecteur de variantes : boutons pilules */
 .variant-block {
   display: flex;

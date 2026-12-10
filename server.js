@@ -10,9 +10,29 @@ require('dotenv').config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Mode démo : actif tant que NODE_ENV n'est pas « production ».
+// En production : les codes d'authentification ne sont jamais renvoyés au
+// client ni loggés (envoi par e-mail à brancher), et l'OAuth simulé est
+// désactivé tant que de vraies clés client ne sont pas configurées.
+const DEMO_MODE = process.env.NODE_ENV !== 'production';
+
 const DATA_DIR = path.join(__dirname, 'data');
 const PRODUCTS_FILE = path.join(DATA_DIR, 'products.json');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
+
+// En-têtes de sécurité de base (équivalent léger de helmet, sans dépendance
+// supplémentaire) : appliqués à toutes les réponses, statiques comprises.
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (!DEMO_MODE) {
+    // HSTS : uniquement en production (derrière HTTPS), sinon bloque le local.
+    res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
+  }
+  next();
+});
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
@@ -227,6 +247,14 @@ app.post('/api/admin/login', (req, res) => {
         error: 'Identifiants requis : username/password ou adminKey.',
       });
     }
+    if (
+      typeof username !== 'string' ||
+      typeof password !== 'string' ||
+      username.length > 100 ||
+      password.length > 128
+    ) {
+      return res.status(400).json({ error: 'Identifiants invalides.' });
+    }
     ensureAdminsFile();
     const account = readAdmins().find((a) => a.username === username);
     if (
@@ -322,10 +350,16 @@ app.post('/api/admin/users', requireSuperAdmin, (req, res) => {
         .status(400)
         .json({ error: 'Champs requis : username et password.' });
     }
-    if (String(password).length < 6) {
+    if (
+      typeof password !== 'string' ||
+      password.length < 6 ||
+      password.length > 128
+    ) {
       return res
         .status(400)
-        .json({ error: 'Le mot de passe doit contenir au moins 6 caractères.' });
+        .json({
+          error: 'Le mot de passe doit contenir entre 6 et 128 caractères.',
+        });
     }
     const perms = sanitizePermissions(permissions) || [];
     const accountRole = role === 'support' ? 'support' : 'admin';
@@ -385,10 +419,16 @@ app.put('/api/admin/users/:id', requireSuperAdmin, (req, res) => {
       account.role = role;
     }
     if (password !== undefined) {
-      if (String(password).length < 6) {
+      if (
+        typeof password !== 'string' ||
+        password.length < 6 ||
+        password.length > 128
+      ) {
         return res
           .status(400)
-          .json({ error: 'Le mot de passe doit contenir au moins 6 caractères.' });
+          .json({
+            error: 'Le mot de passe doit contenir entre 6 et 128 caractères.',
+          });
       }
       account.passwordHash = hashPassword(password);
     }
@@ -450,15 +490,35 @@ function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || ''));
 }
 
+// Validation stricte d'un texte borné : type, longueur min/max, trim.
+// Renvoie null si la valeur est invalide.
+function sanitizeText(value, min, max) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (trimmed.length < min || trimmed.length > max) return null;
+  return trimmed;
+}
+
+// Tronque proprement une chaîne optionnelle (jamais null/undefined).
+function boundedText(value, max) {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
 // POST /api/support/tickets — route PUBLIQUE : un client crée un ticket.
 // Champs requis : name, email, subject, message. Statut initial : 'nouveau'.
 app.post('/api/support/tickets', (req, res) => {
   try {
     const { name, email, subject, message } = req.body || {};
-    if (!name || !subject || !message || !isValidEmail(email)) {
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ error: 'Adresse e-mail invalide.' });
+    }
+    const safeName = sanitizeText(name, 2, 100);
+    const safeSubject = sanitizeText(subject, 2, 200);
+    const safeMessage = sanitizeText(message, 5, 5000);
+    if (!safeName || !safeSubject || !safeMessage) {
       return res.status(400).json({
         error:
-          'Champs requis : name, email valide, subject et message.',
+          'Champs requis : name (2-100 caractères), email valide, subject (2-200) et message (5-5000).',
       });
     }
 
@@ -466,10 +526,10 @@ app.post('/api/support/tickets', (req, res) => {
     const tickets = readTickets();
     const ticket = {
       id: Date.now(),
-      name: String(name).trim(),
-      email: String(email).trim(),
-      subject: String(subject).trim(),
-      message: String(message).trim(),
+      name: safeName,
+      email: String(email).trim().toLowerCase(),
+      subject: safeSubject,
+      message: safeMessage,
       status: 'nouveau',
       reply: '',
       internalNote: '',
@@ -623,9 +683,15 @@ app.post('/api/auth/request-code', (req, res) => {
     user.pendingCode = code;
     user.codeExpiresAt = Date.now() + QUICK_CODE_TTL_MS;
     writeJson(USERS_FILE, users);
-    // Mode démo : le code est renvoyé directement (et affiché côté serveur).
-    console.log(`[auth] Code de connexion pour ${normalizedEmail} : ${code}`);
-    res.json({ message: 'Code envoyé.', code, codeWouldBeEmailed: false });
+    if (DEMO_MODE) {
+      // Mode démo : le code est renvoyé directement (et affiché côté serveur).
+      console.log(`[auth][démo] Code de connexion pour ${normalizedEmail} : ${code}`);
+      res.json({ message: 'Code envoyé.', code, codeWouldBeEmailed: false });
+    } else {
+      // Production : le code ne quitte jamais le serveur (ni réponse, ni log).
+      // TODO : l'envoyer par e-mail via un service de messagerie.
+      res.json({ message: 'Code envoyé par e-mail.', codeWouldBeEmailed: true });
+    }
   } catch (err) {
     res.status(500).json({ error: 'Erreur lors de l’envoi du code.' });
   }
@@ -644,6 +710,20 @@ app.post('/api/auth/login', (req, res) => {
     const { email, name, password, code } = req.body || {};
     if (!isValidEmail(email)) {
       return res.status(400).json({ error: 'Adresse e-mail invalide.' });
+    }
+    if (
+      password !== undefined &&
+      (typeof password !== 'string' || password.length > 128)
+    ) {
+      return res.status(400).json({ error: 'Mot de passe invalide.' });
+    }
+    if (name !== undefined && typeof name !== 'string') {
+      return res
+        .status(400)
+        .json({ error: 'Le champ name doit être une chaîne.' });
+    }
+    if (code !== undefined && (typeof code !== 'string' || !/^\d{6}$/.test(code))) {
+      return res.status(400).json({ error: 'Code invalide.' });
     }
     const normalizedEmail = String(email).trim().toLowerCase();
 
@@ -736,6 +816,11 @@ app.post('/api/auth/oauth', (req, res) => {
         });
       }
       // TODO : vérifier l’idToken (signature + audience) avant la suite.
+    } else if (!DEMO_MODE) {
+      // Production sans clés OAuth configurées : la simulation est interdite.
+      return res.status(503).json({
+        error: 'Connexion OAuth non configurée côté serveur.',
+      });
     }
 
     if (!isValidEmail(email)) {
@@ -936,10 +1021,36 @@ app.delete('/api/products/:id', requireAdmin, (req, res) => {
   }
 });
 
-// GET /api/orders
+// GET /api/orders — route protégée :
+// - staff (superadmin ou permission « sales ») : toutes les commandes ;
+// - client authentifié (Bearer) : uniquement ses propres commandes ;
+// - sans session valide : 401.
 app.get('/api/orders', (req, res) => {
   try {
-    res.json(readJson(ORDERS_FILE));
+    const session = getSession(req);
+    const isStaff =
+      !!session &&
+      (session.role === 'superadmin' ||
+        (Array.isArray(session.permissions) &&
+          session.permissions.includes('sales')));
+    if (isStaff) {
+      return res.json(readJson(ORDERS_FILE));
+    }
+    const client = getClient(req);
+    if (!client) {
+      return res
+        .status(401)
+        .json({ error: 'Authentification requise pour consulter les commandes.' });
+    }
+    const orders = readJson(ORDERS_FILE);
+    res.json(
+      orders.filter(
+        (o) =>
+          o.userId === client.id ||
+          (o.customer &&
+            String(o.customer.email || '').toLowerCase() === client.email)
+      )
+    );
   } catch (err) {
     res.status(500).json({ error: "Impossible de lire les commandes." });
   }
@@ -949,10 +1060,48 @@ app.get('/api/orders', (req, res) => {
 app.post('/api/orders', (req, res) => {
   try {
     const { items, customer } = req.body || {};
-    if (!Array.isArray(items) || items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0 || items.length > 100) {
       return res
         .status(400)
-        .json({ error: "La commande doit contenir au moins un article." });
+        .json({ error: "La commande doit contenir entre 1 et 100 articles." });
+    }
+
+    // Validation stricte des articles : id entier positif, quantité entière 1-99.
+    for (const item of items) {
+      const productId = Number(item && item.id);
+      const qty = Number(item && item.quantity);
+      if (!Number.isInteger(productId) || productId <= 0) {
+        return res.status(400).json({ error: 'Identifiant de produit invalide.' });
+      }
+      if (!Number.isInteger(qty) || qty < 1 || qty > 99) {
+        return res
+          .status(400)
+          .json({ error: 'Quantité invalide (entier entre 1 et 99).' });
+      }
+    }
+
+    // Validation stricte du client (facultatif, mais typé et borné).
+    let safeCustomer = null;
+    if (customer !== undefined && customer !== null) {
+      if (typeof customer !== 'object' || Array.isArray(customer)) {
+        return res.status(400).json({ error: 'Champ customer invalide.' });
+      }
+      const email = customer.email ? String(customer.email).trim() : '';
+      if (email && !isValidEmail(email)) {
+        return res.status(400).json({ error: 'Adresse e-mail invalide.' });
+      }
+      safeCustomer = {
+        name: boundedText(customer.name, 200),
+        firstName: boundedText(customer.firstName, 100),
+        lastName: boundedText(customer.lastName, 100),
+        email: email.toLowerCase(),
+        address: boundedText(customer.address, 500),
+        apartment: boundedText(customer.apartment, 100),
+        postalCode: boundedText(customer.postalCode, 20),
+        city: boundedText(customer.city, 100),
+        country: boundedText(customer.country, 100),
+        phone: boundedText(customer.phone, 50),
+      };
     }
 
     const products = readJson(PRODUCTS_FILE);
@@ -965,18 +1114,22 @@ app.post('/api/orders', (req, res) => {
           .status(400)
           .json({ error: `Produit introuvable (id: ${item.id}).` });
       }
-      const quantity = Math.max(1, Number(item.quantity) || 1);
+      const quantity = Number(item.quantity); // déjà validé ci-dessus
       if (product.stock < quantity) {
         return res.status(400).json({
           error: `Stock insuffisant pour « ${product.name} » (disponible: ${product.stock}).`,
         });
       }
-      orderItems.push({
+      const orderItem = {
         id: product.id,
         name: product.name,
         price: effectivePrice(product), // prix soldé si solde active
         quantity,
-      });
+      };
+      // Couleur choisie (variante) transmise par le front ; tolérante aux
+      // anciennes commandes sans ce champ.
+      if (item.color) orderItem.color = String(item.color).slice(0, 50);
+      orderItems.push(orderItem);
     }
 
     // Décrément du stock
@@ -993,9 +1146,12 @@ app.post('/api/orders', (req, res) => {
       0
     );
 
+    const client = getClient(req);
     const order = {
       id: Date.now(),
-      customer: customer || null,
+      customer: safeCustomer,
+      // Lien vers le client authentifié (facilite « mes commandes » côté GET).
+      ...(client ? { userId: client.id } : {}),
       items: orderItems,
       total: Math.round(total * 100) / 100,
       status: 'confirmed',
@@ -1012,11 +1168,27 @@ app.post('/api/orders', (req, res) => {
   }
 });
 
-if (process.env.DEBUG_ROUTES) {
-  app._router.stack.forEach((r) => {
-    if (r.route) console.log('ROUTE', r.route.path);
+// GET /checkout — alias sans extension de la page de commande.
+// checkout.html reste aussi accessible via /checkout.html (service statique),
+// ce qui évite toute erreur 404 quel que soit le lien utilisé par le front.
+app.get('/checkout', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'checkout.html'));
+});
+
+// Alias sans extension des pages statiques publiques.
+// Les versions .html restent servies par express.static (aucun 404 quel que
+// soit le lien utilisé par le front).
+const STATIC_PAGE_ALIASES = {
+  '/reviews': 'reviews.html',
+  '/livraison': 'livraison.html',
+  '/paiement-securise': 'paiement-securise.html',
+  '/retours': 'retours.html',
+};
+Object.entries(STATIC_PAGE_ALIASES).forEach(([route, file]) => {
+  app.get(route, (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', file));
   });
-}
+});
 
 app.listen(PORT, () => {
   console.log(`Serveur TechShop démarré sur http://localhost:${PORT}`);

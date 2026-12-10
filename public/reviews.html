@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avis clients – TechShop</title>
+  <meta name="description" content="Découvrez les avis clients TechShop : note globale, répartition des notes et retours d'expérience vérifiés." />
+  <!-- Google Fonts (Inter) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <!-- Styles fractionnés : variables/reset (base) → header/footer (layout) → page info/avis -->
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/info.css" />
+  <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('techshop-settings') || '{}');
+        if (s && s.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        if (s && s.language) document.documentElement.lang = s.language;
+      } catch (e) { /* réglages illisibles : thème par défaut */ }
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ============================ HEADER (même structure que product.html) ============================ -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">
+        <span class="logo-mark" aria-hidden="true">⚡</span>
+        <span class="logo-text">TechShop</span>
+      </a>
+
+      <!-- Barre de recherche : redirige vers l'accueil avec ?q= (géré par settings.js) -->
+      <form class="search-bar" data-remote-search role="search">
+        <input
+          type="search"
+          class="search-input"
+          placeholder="Rechercher un produit…"
+          aria-label="Rechercher un produit"
+        />
+        <button type="submit" class="search-button" aria-label="Lancer la recherche">🔍</button>
+      </form>
+
+      <!-- Actions : accueil + paramètres -->
+      <nav class="header-actions">
+        <a href="index.html" class="admin-link">Accueil</a>
+        <button type="button" class="settings-button" id="settings-button" aria-label="Ouvrir les paramètres" title="Paramètres">⚙️</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============================ PAGE AVIS ============================ -->
+  <main class="info-page">
+    <!-- Bouton retour vers la fiche produit (href complété par js/reviews.js) -->
+    <a href="index.html" class="btn btn-ghost info-back" id="reviews-back-link">← Retour à la fiche produit</a>
+
+    <h1 id="reviews-title">Avis clients</h1>
+    <p class="info-subtitle" id="reviews-subtitle">
+      Notes et commentaires laissés par des clients vérifiés après leur achat.
+    </p>
+
+    <!-- Bandeau récapitulatif : note globale + répartition des notes -->
+    <section class="info-card reviews-summary" aria-label="Note globale et répartition">
+      <div class="reviews-score">
+        <span class="reviews-score-value">4,5</span>
+        <span class="reviews-score-stars" aria-label="Note de 4,5 sur 5">★★★★<span style="opacity:.4">★</span></span>
+        <span class="reviews-score-count">128 avis</span>
+      </div>
+      <!-- Répartition : 5★ → 1★ (largeurs des barres cohérentes avec la note 4,5/5) -->
+      <div class="reviews-distribution">
+        <div class="review-bar-row"><span>★★★★★</span><div class="review-bar"><div class="review-bar-fill" style="width:78%"></div></div><span>100</span></div>
+        <div class="review-bar-row"><span>★★★★☆</span><div class="review-bar"><div class="review-bar-fill" style="width:15%"></div></div><span>19</span></div>
+        <div class="review-bar-row"><span>★★★☆☆</span><div class="review-bar"><div class="review-bar-fill" style="width:4%"></div></div><span>5</span></div>
+        <div class="review-bar-row"><span>★★☆☆☆</span><div class="review-bar"><div class="review-bar-fill" style="width:2%"></div></div><span>3</span></div>
+        <div class="review-bar-row"><span>★☆☆☆☆</span><div class="review-bar"><div class="review-bar-fill" style="width:1%"></div></div><span>1</span></div>
+      </div>
+    </section>
+
+    <h2 class="reviews-section-title">Ce que disent nos clients</h2>
+
+    <!-- Liste des avis clients réalistes (statiques : pas d'API d'avis) -->
+    <ul class="reviews-list">
+      <li class="review-item">
+        <div class="review-head">
+          <span class="review-author" aria-hidden="true">MD</span>
+          <span class="review-author-info">
+            <span class="review-author-name">Marie D.</span>
+            <span class="review-date">28 novembre 2026</span>
+          </span>
+          <span class="review-stars" aria-label="Note : 5 sur 5">★★★★★</span>
+        </div>
+        <p class="review-text">
+          Excellent produit, exactement conforme à la description. La qualité de fabrication
+          est au rendez-vous et la livraison a été rapide. Je recommande sans hésiter.
+        </p>
+        <span class="review-verified">✔ Achat vérifié</span>
+      </li>
+
+      <li class="review-item">
+        <div class="review-head">
+          <span class="review-author" aria-hidden="true">TL</span>
+          <span class="review-author-info">
+            <span class="review-author-name">Thomas L.</span>
+            <span class="review-date">15 novembre 2026</span>
+          </span>
+          <span class="review-stars" aria-label="Note : 4 sur 5">★★★★☆</span>
+        </div>
+        <p class="review-text">
+          Très satisfait du rapport qualité/prix. Petit bémol : la notice pourrait être plus
+          détaillée, mais le produit tient parfaitement ses promesses au quotidien.
+        </p>
+        <span class="review-verified">✔ Achat vérifié</span>
+      </li>
+
+      <li class="review-item">
+        <div class="review-head">
+          <span class="review-author" aria-hidden="true">SB</span>
+          <span class="review-author-info">
+            <span class="review-author-name">Sophie B.</span>
+            <span class="review-date">2 novembre 2026</span>
+          </span>
+          <span class="review-stars" aria-label="Note : 5 sur 5">★★★★★</span>
+        </div>
+        <p class="review-text">
+          Service client réactif et produit nickel. L'emballage était soigné et l'envoi
+          effectué en moins de 24 h. Deuxième commande sur TechShop, toujours aussi satisfaite.
+        </p>
+        <span class="review-verified">✔ Achat vérifié</span>
+      </li>
+      <li class="review-item">
+        <div class="review-head">
+          <span class="review-author" aria-hidden="true">JR</span>
+          <span class="review-author-info">
+            <span class="review-author-name">Julien R.</span>
+            <span class="review-date">18 octobre 2026</span>
+          </span>
+          <span class="review-stars" aria-label="Note : 4 sur 5">★★★★☆</span>
+        </div>
+        <p class="review-text">
+          Bonne découverte. Je l'utilise tous les jours depuis un mois : rien à signaler,
+          aucune défaillance. Le retour sous 30 jours m'aurait permis de changer de couleur,
+          au cas où.
+        </p>
+        <span class="review-verified">✔ Achat vérifié</span>
+      </li>
+
+      <li class="review-item">
+        <div class="review-head">
+          <span class="review-author" aria-hidden="true">AK</span>
+          <span class="review-author-info">
+            <span class="review-author-name">Amina K.</span>
+            <span class="review-date">30 septembre 2026</span>
+          </span>
+          <span class="review-stars" aria-label="Note : 5 sur 5">★★★★★</span>
+        </div>
+        <p class="review-text">
+          Conformité parfaite et matériaux premium. Le suivi de commande par email est très
+          appréciable. Merci pour cette expérience d'achat fluide.
+        </p>
+        <span class="review-verified">✔ Achat vérifié</span>
+      </li>
+
+      <li class="review-item">
+        <div class="review-head">
+          <span class="review-author" aria-hidden="true">PM</span>
+          <span class="review-author-info">
+            <span class="review-author-name">Pierre M.</span>
+            <span class="review-date">12 septembre 2026</span>
+          </span>
+          <span class="review-stars" aria-label="Note : 3 sur 5">★★★☆☆</span>
+        </div>
+        <p class="review-text">
+          Produit correct dans l'ensemble. J'aurais aimé plus de coloris disponibles, mais
+          les fonctionnalités essentielles sont là et le prix reste compétitif.
+        </p>
+        <span class="review-verified">✔ Achat vérifié</span>
+      </li>
+    </ul>
+
+    <!-- Retour en bas de page -->
+    <a href="index.html" class="btn btn-primary info-back" id="reviews-back-link-bottom">← Retour à la fiche produit</a>
+  </main>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>© 2026 TechShop — Boutique de démonstration.</p>
+      <nav class="footer-links" aria-label="Liens de bas de page">
+        <a href="index.html">Accueil</a>
+        <a href="support.html">Support client</a>
+        <a href="mentions-legales.html">Mentions légales</a>
+        <a href="cgv.html">CGV</a>
+        <a href="confidentialite.html">Confidentialité</a>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- Logique front : paramètres partagés puis page d'avis (complète les liens retour avec ?id=) -->
+  <script src="js/settings.js"></script>
+  <script src="js/reviews.js"></script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Checkout — TechShop</title>
+  <meta name="description" content="TechShop — Sicher zur Bestellung: Deine Angaben." />
+  <!-- Feuille de style autonome de la page de commande (voir css/checkout.css) -->
+  <link rel="stylesheet" href="css/checkout.css" />
+</head>
+<body>
+
+  <!-- ============================ HEADER (fixe, minimaliste) ============================ -->
+  <header class="co-header">
+    <!-- Menu hamburger (gauche) -->
+    <button type="button" class="co-burger" id="menu-toggle"
+            aria-label="Menü öffnen" aria-expanded="false" aria-controls="mobile-menu">
+      <span></span><span></span><span></span>
+    </button>
+
+    <!-- Nom de la boutique centré -->
+    <a href="index.html" class="co-brand">TECHSHOP</a>
+
+    <!-- Actions à droite : recherche + panier (badge compteur) -->
+    <nav class="co-header-actions" aria-label="Aktionsleiste">
+      <a href="index.html" class="co-icon-btn" aria-label="Suchen" title="Suchen">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+        </svg>
+      </a>
+      <a href="index.html" class="co-icon-btn" aria-label="Warenkorb" title="Warenkorb">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="9" cy="20" r="1.4"></circle>
+          <circle cx="18" cy="20" r="1.4"></circle>
+          <path d="M2.5 3.5h3l2.6 12.1a1.6 1.6 0 0 0 1.6 1.3h8.4a1.6 1.6 0 0 0 1.6-1.3L21.5 7.5H6.6"></path>
+        </svg>
+        <span class="co-cart-badge" id="cart-count">0</span>
+      </a>
+    </nav>
+  </header>
+
+  <!-- Menu déroulé (ouvert par le hamburger, géré par js/checkout.js) -->
+  <nav class="co-mobile-menu" id="mobile-menu" hidden aria-label="Hauptmenü">
+    <a href="index.html">Shop</a>
+    <a href="support.html">Support</a>
+  </nav>
+
+  <!-- ============================ FORMULAIRE DE COMMANDE ============================ -->
+  <main class="co-main">
+
+    <!-- Séparateur centré "ODER" -->
+    <div class="co-divider" role="separator"><span>Oder</span></div>
+
+    <form id="checkout-form" class="co-form" novalidate>
+      <!-- Titre de section (gauche, gras) -->
+      <h1 class="co-section-title">Deine Angaben</h1>
+      <!-- 1) E-Mail (pleine largeur, requis) -->
+      <div class="co-field">
+        <label for="email">E-Mail *</label>
+        <input type="email" id="email" name="email" required
+               autocomplete="email" placeholder="name@beispiel.de" />
+        <small class="co-error" id="error-email"></small>
+      </div>
+
+      <!-- 2) Vorname / Nachname (2 colonnes 50/50, requis) -->
+      <div class="co-row">
+        <div class="co-field">
+          <label for="firstName">Vorname *</label>
+          <input type="text" id="firstName" name="firstName" required
+                 autocomplete="given-name" />
+          <small class="co-error" id="error-firstName"></small>
+        </div>
+        <div class="co-field">
+          <label for="lastName">Nachname *</label>
+          <input type="text" id="lastName" name="lastName" required
+                 autocomplete="family-name" />
+          <small class="co-error" id="error-lastName"></small>
+        </div>
+      </div>
+
+      <!-- 3) Adresse (pleine largeur, requis) -->
+      <div class="co-field">
+        <label for="address">Adresse *</label>
+        <input type="text" id="address" name="address" required
+               autocomplete="street-address" />
+        <small class="co-error" id="error-address"></small>
+      </div>
+
+      <!-- 4) Wohnung, Zusatz (pleine largeur, optionnel) -->
+      <div class="co-field">
+        <label for="apartment">Wohnung, Zusatz (optional)</label>
+        <input type="text" id="apartment" name="apartment" autocomplete="address-line2" />
+      </div>
+
+      <!-- 5) Postleitzahl / Stadt (2 colonnes 50/50, requis) -->
+      <div class="co-row">
+        <div class="co-field">
+          <label for="postalCode">Postleitzahl *</label>
+          <input type="text" id="postalCode" name="postalCode" required
+                 autocomplete="postal-code" inputmode="numeric" />
+          <small class="co-error" id="error-postalCode"></small>
+        </div>
+        <div class="co-field">
+          <label for="city">Stadt *</label>
+          <input type="text" id="city" name="city" required autocomplete="address-level2" />
+          <small class="co-error" id="error-city"></small>
+        </div>
+      </div>
+
+      <!-- 6) Pays (pleine largeur, flèche discrète, Deutschland par défaut) -->
+      <div class="co-field">
+        <label for="country">Land</label>
+        <div class="co-select">
+          <select id="country" name="country" autocomplete="country-name">
+            <option value="Deutschland" selected>Deutschland</option>
+            <option value="Österreich">Österreich</option>
+            <option value="Schweiz">Schweiz</option>
+            <option value="Frankreich">Frankreich</option>
+            <option value="Belgien">Belgien</option>
+            <option value="Niederlande">Niederlande</option>
+            <option value="Luxemburg">Luxemburg</option>
+            <option value="Italien">Italien</option>
+            <option value="Spanien">Spanien</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 7) Telefon (pleine largeur, optionnel) -->
+      <div class="co-field">
+        <label for="phone">Telefon (optional)</label>
+        <input type="tel" id="phone" name="phone" autocomplete="tel" />
+      </div>
+      <!-- CTA principal : pleine largeur, noir, cadenas + majuscules espacées -->
+      <button type="submit" class="co-cta" id="submit-btn">
+        <span class="co-cta-inner" id="submit-inner">
+          <span class="co-cta-lock" aria-hidden="true">🔒</span>
+          <span class="co-cta-label">Bestellung sichern</span>
+        </span>
+      </button>
+
+      <!-- Messages de statut (validation / envoi / succès) -->
+      <p class="co-status" id="form-status" role="status" aria-live="polite"></p>
+    </form>
+
+    <!-- ==================== PIED DE RÉASSURANCE & PAIEMENTS ==================== -->
+    <section class="co-reassurance" aria-label="Sichere Zahlung">
+      <p class="co-reassure-line">Im nächsten sicheren Schritt fehlt nur noch deine Karte</p>
+      <p class="co-reassure-line co-reassure-soft">100 % sichere Zahlung · verschlüsselte Daten</p>
+
+      <!-- Badges de paiement (100 % CSS/HTML, aucune image externe).
+           6 badges sur la première rangée, MB WAY centré en dessous. -->
+      <ul class="co-payments" aria-label="Akzeptierte Zahlungsmethoden">
+        <li class="co-badge co-badge-amex"><span>AMEX</span></li>
+        <li class="co-badge"><span class="co-badge-apple">Apple&nbsp;Pay</span></li>
+        <li class="co-badge"><span class="co-badge-bancontact">bancontact</span></li>
+        <li class="co-badge"><span class="co-badge-gpay"><b class="gp-b">G</b><b class="gp-r">o</b><b class="gp-y">o</b><b class="gp-b">g</b><b class="gp-g">le</b>&nbsp;Pay</span></li>
+        <li class="co-badge co-badge-klarna"><span>Klarna.</span></li>
+        <li class="co-badge co-badge-mc" aria-label="Mastercard">
+          <span class="mc-circle mc-left"></span><span class="mc-circle mc-right"></span>
+        </li>
+        <li class="co-badge co-badge-mbway-row"><span class="co-badge-mbway">MB&nbsp;WAY</span></li>
+      </ul>
+    </section>
+  </main>
+
+  <!-- Logique front : badge panier, menu, validation, envoi vers POST /api/orders -->
+  <script src="js/checkout.js"></script>
+</body>
+</html>

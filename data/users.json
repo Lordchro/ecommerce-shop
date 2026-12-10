@@ -5,7 +5,9 @@
     "name": "Test Demo",
     "provider": "email",
     "createdAt": "2026-12-06T07:59:13.070Z",
-    "passwordHash": "7a67e420190d18c2d177d85f5a9d3778:0160d25778a7edf49d29672625157d3f1ca448b9aad530b15d6c481cdf0fea15713cff4b55b63ff0857ba1e103e3700e397a5a740126c3ae7e384f1dac9895e3"
+    "passwordHash": "7a67e420190d18c2d177d85f5a9d3778:0160d25778a7edf49d29672625157d3f1ca448b9aad530b15d6c481cdf0fea15713cff4b55b63ff0857ba1e103e3700e397a5a740126c3ae7e384f1dac9895e3",
+    "pendingCode": "696708",
+    "codeExpiresAt": 1796921158210
   },
   {
     "id": 2,

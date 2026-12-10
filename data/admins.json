@@ -1,1 +1,15 @@
-[]
+[
+  {
+    "id": 1,
+    "username": "052001",
+    "passwordHash": "1daa529e79983a081f215a69bf7c972c:6341e62d58801e41cba7d660497fc5189ba1081c3b9ab6a05ecd9af0b11f5adfd93f328de0459afb7b1aca0b8c55c684ee85d7864ec66d04ca44b6fa45274bf8",
+    "role": "admin",
+    "permissions": [
+      "products",
+      "sales",
+      "support"
+    ],
+    "active": true,
+    "createdAt": "2026-12-10T16:59:56.259Z"
+  }
+]

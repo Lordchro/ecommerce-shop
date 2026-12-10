@@ -70,6 +70,8 @@
         };
       }
       existing.quantity = next;
+      // Dernière couleur choisie sur la fiche produit : on la synchronise
+      if (product.color) existing.color = product.color;
     } else {
       if (qty > stock) {
         return {
@@ -86,6 +88,9 @@
         image: product.image || '',
         stock: stock,
         quantity: qty,
+        // Couleur sélectionnée (sélecteur de variantes de product.html) ;
+        // chaîne vide si le produit n'a pas de variante de couleur.
+        color: product.color || '',
       });
     }
 

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Politique de confidentialité – TechShop</title>
+  <meta name="description" content="TechShop : politique de confidentialité et RGPD — données collectées, cookies et stockage local, durée de conservation, droits des utilisateurs." />
+  <!-- Styles fractionnés : variables/reset (base) → header/footer (layout) → page info -->
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/info.css" />
+  <!-- Applique le thème/langue enregistrés avant le rendu (évite le flash) -->
+  <script>
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('techshop-settings') || '{}');
+        if (s && s.theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        if (s && s.language) document.documentElement.lang = s.language;
+      } catch (e) { /* réglages illisibles : thème par défaut */ }
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ============================ HEADER ============================ -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="index.html" class="logo">
+        <span class="logo-mark" aria-hidden="true">⚡</span>
+        <span class="logo-text">TechShop</span>
+      </a>
+      <nav class="header-actions">
+        <a href="index.html" class="admin-link">← Retour à la boutique</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ============================ CONTENU ============================ -->
+  <main class="info-page">
+    <h1>🔒 Politique de confidentialité (RGPD)</h1>
+    <p class="info-subtitle">
+      TechShop accorde une importance majeure à la protection de vos données
+      personnelles. Cette politique décrit les données collectées, leur
+      usage, leur durée de conservation et vos droits, conformément au
+      Règlement Général sur la Protection des Données (RGPD — UE 2016/679).
+    </p>
+
+    <section class="info-card">
+      <h2>📦 Données collectées</h2>
+      <ul>
+        <li><strong>Compte client :</strong> adresse e-mail, nom affiché ; mot de passe stocké sous forme hachée (jamais en clair).</li>
+        <li><strong>Commandes :</strong> contenu du panier, coordonnées de livraison (nom, adresse, ville, code postal, téléphone), historiques d'achat.</li>
+        <li><strong>Support :</strong> nom, e-mail, objet et message des tickets ouverts via le formulaire de support.</li>
+        <li><strong>Connexion OAuth (Google / Apple)</strong>, si activée : identifiants du compte fournisseur et e-mail associé.</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>🎯 Finalité du traitement</h2>
+      <ul>
+        <li>Traitement et suivi des commandes, gestion des comptes clients.</li>
+        <li>Réponse aux demandes de support client.</li>
+        <li>Respect des obligations légales et comptables.</li>
+        <li>Aucune revente de données à des tiers ; aucun traceur publicitaire tiers n'est déposé.</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>🍪 Cookies & stockage local (localStorage)</h2>
+      <ul>
+        <li>TechShop n'utilise <strong>pas de cookies publicitaires ou de traceurs tiers</strong>.</li>
+        <li>Le site utilise le <strong>stockage local du navigateur</strong> (<code>localStorage</code>) pour des préférences nécessaires au fonctionnement :
+          <ul>
+            <li><code>techshop-settings</code> : thème (clair/sombre) et langue choisis.</li>
+            <li>panier : contenu du panier conservé entre les visites.</li>
+            <li>session client : jeton d'authentification permettant de rester connecté.</li>
+          </ul>
+        </li>
+        <li>Vous pouvez supprimer ces données à tout moment en vidant le stockage local de votre navigateur (paramètres → données de sites).</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>⏳ Durée de conservation</h2>
+      <ul>
+        <li><strong>Données de compte :</strong> conservées tant que le compte est actif, puis supprimées sur demande.</li>
+        <li><strong>Commandes et factures :</strong> conservées 10 ans (obligation comptable et légale française).</li>
+        <li><strong>Tickets de support :</strong> conservés 3 ans après la résolution.</li>
+        <li><strong>Sessions (jetons) :</strong> expirent automatiquement (7 jours côté client, 8 heures côté administration).</li>
+      </ul>
+    </section>
+
+    <section class="info-card">
+      <h2>✅ Vos droits</h2>
+      <ul>
+        <li><strong>Droit d'accès :</strong> obtenir une copie de vos données personnelles.</li>
+        <li><strong>Droit de rectification :</strong> corriger des données inexactes.</li>
+        <li><strong>Droit à l'effacement (« droit à l'oubli ») :</strong> supprimer votre compte et vos données.</li>
+        <li><strong>Droit à la limitation et à la portabilité :</strong> restreindre un traitement ou recevoir vos données dans un format structuré.</li>
+        <li><strong>Droit d'opposition</strong> au traitement de vos données.</li>
+      </ul>
+      <p>
+        Pour exercer vos droits, écrivez-nous via le
+        <a href="support.html" class="feature-link">formulaire de support</a>
+        ou à l'adresse e-mail indiquée dans les
+        <a href="mentions-legales.html" class="feature-link">mentions légales</a>.
+        Vous pouvez également saisir la CNIL (<em>https://www.cnil.fr</em>).
+      </p>
+    </section>
+
+    <div class="info-highlight">
+      <span aria-hidden="true">🛡️</span>
+      Responsable de traitement : voir les coordonnées de l'éditeur dans les
+      <a href="mentions-legales.html" class="feature-link">mentions légales</a>.
+    </div>
+
+    <a href="index.html" class="btn btn-ghost info-back">← Retour à la boutique</a>
+  </main>
+
+  <!-- ============================ FOOTER ============================ -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>© 2026 TechShop — Boutique de démonstration.</p>
+      <nav class="footer-links" aria-label="Liens de bas de page">
+        <a href="index.html">Accueil</a>
+        <a href="support.html">Support client</a>
+        <a href="mentions-legales.html">Mentions légales</a>
+        <a href="cgv.html">CGV</a>
+        <a href="confidentialite.html">Confidentialité</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="js/settings.js"></script>
+</body>
+</html>

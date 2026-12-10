@@ -77,6 +77,9 @@
     save({ token: data.token, user: data.user });
     renderNav();
     closeModal();
+    // Notifie les autres scripts (settings.js redirige vers l'espace client
+    // quand la connexion a été initiée depuis le tiroir Paramètres).
+    document.dispatchEvent(new CustomEvent('auth-login', { detail: data }));
     showToast(successMessage || '✅ Bienvenue ' + data.user.name + ' !');
   }
 

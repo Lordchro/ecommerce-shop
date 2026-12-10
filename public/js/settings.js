@@ -120,6 +120,18 @@
         </div>
 
         <div class="drawer-body">
+          <!-- ===== Accès rapide : espace client ===== -->
+          <section class="settings-section settings-account-section">
+            <a href="account.html" class="settings-account-link" id="settings-account-link">
+              <span class="settings-account-icon" aria-hidden="true">👤</span>
+              <span class="settings-account-labels">
+                <span class="settings-account-title" id="settings-account-title">Mon compte / Mes commandes</span>
+                <span class="settings-account-sub" id="settings-account-sub">Suivi, historique et informations personnelles</span>
+              </span>
+              <span class="settings-account-arrow" aria-hidden="true">›</span>
+            </a>
+          </section>
+
           <!-- ===== Apparence ===== -->
           <section class="settings-section">
             <h4>🎨 Apparence</h4>
@@ -228,12 +240,52 @@
     return document.getElementById('settings-drawer');
   }
 
+  /* ---------- Accès espace client (account.html) ---------- */
+
+  // Clé de session marquant une connexion en attente de redirection
+  // vers l'espace client (déclenchée par l'entrée du tiroir Paramètres).
+  const PENDING_ACCOUNT_KEY = 'techshop-pending-account';
+
+  /** Utilisateur client connecté ? (AuthStore si présent, sinon localStorage) */
+  function isClientLoggedIn() {
+    if (window.AuthStore && window.AuthStore.getUser) {
+      return !!window.AuthStore.getUser();
+    }
+    try {
+      const stored = JSON.parse(localStorage.getItem('techshop-auth') || 'null');
+      return !!(stored && stored.token && stored.user);
+    } catch (err) {
+      return false;
+    }
+  }
+
+  /** Adapte l'entrée « espace client » du tiroir à l'état de connexion. */
+  function updateAccountEntry() {
+    const link = document.getElementById('settings-account-link');
+    const title = document.getElementById('settings-account-title');
+    const sub = document.getElementById('settings-account-sub');
+    if (!link) return;
+
+    if (isClientLoggedIn()) {
+      link.dataset.mode = 'account';
+      link.setAttribute('href', 'account.html');
+      title.textContent = 'Mon compte / Mes commandes';
+      sub.textContent = 'Suivi, historique et informations personnelles';
+    } else {
+      link.dataset.mode = 'login';
+      link.setAttribute('href', 'account.html');
+      title.textContent = 'Se connecter / Créer un compte';
+      sub.textContent = 'Accédez à votre espace client';
+    }
+  }
+
   /* ---------- Ouverture / fermeture ---------- */
 
   let drawer, overlay;
 
   function openSettings() {
     syncFormFromSettings();
+    updateAccountEntry();
     overlay.hidden = false;
     requestAnimationFrame(function () {
       overlay.classList.add('is-visible');
@@ -366,6 +418,32 @@
     overlay.addEventListener('click', closeSettings);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && drawer.classList.contains('is-open')) closeSettings();
+    });
+
+    // Accès espace client : si non connecté et que AuthStore est disponible,
+    // on ferme le tiroir et on ouvre la modale de connexion ; la redirection
+    // vers account.html se fait via l'événement 'auth-login' (voir plus bas).
+    // Sans AuthStore (pages sans auth.js), le lien mène directement à
+    // account.html qui gère sa propre garde de connexion.
+    document.getElementById('settings-account-link').addEventListener('click', function (e) {
+      const link = e.currentTarget;
+      if (link.dataset.mode === 'login' && window.AuthStore && window.AuthStore.open) {
+        e.preventDefault();
+        try { sessionStorage.setItem(PENDING_ACCOUNT_KEY, '1'); } catch (err) { /* ignore */ }
+        closeSettings();
+        window.AuthStore.open();
+      }
+    });
+
+    // Connexion réussie (auth.js) : redirection vers l'espace client si elle
+    // a été initiée depuis cette entrée du tiroir Paramètres.
+    document.addEventListener('auth-login', function () {
+      let pending = false;
+      try {
+        pending = sessionStorage.getItem(PENDING_ACCOUNT_KEY) === '1';
+        if (pending) sessionStorage.removeItem(PENDING_ACCOUNT_KEY);
+      } catch (err) { /* ignore */ }
+      if (pending) window.location.href = 'account.html';
     });
 
     // Apparence

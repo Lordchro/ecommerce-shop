@@ -1,20 +1,20 @@
 # HANDOFF — TechShop
 
 ## 1) Objectif actuel
-Traduction de la page checkout (allemand → français) : TERMINÉ et vérifié. Migration PostgreSQL précédente : code terminé, en attente d'une base PostgreSQL joignable pour le test de démarrage.
+Vérification/complétion de l'espace client et de l'envoi d'e-mail : TERMINÉ et vérifié (`node --check` OK).
 
 ## 2) Ce qui vient d'être fait + fichiers modifiés
-- **`public/checkout.html`** : traduction intégrale en français (`lang="fr"`, meta description, aria-labels, « Vos coordonnées », Prénom/Nom/Adresse/Code postal/Ville/Pays/Téléphone, pays en français avec `France` par défaut, CTA « Valider la commande », réassurance « À l'étape suivante… » / « Paiement 100 % sécurisé · Données chiffrées », séparateur « Ou »). Mise en page, IDs et classes inchangés.
-- **`public/js/checkout.js`** : messages traduits (« Veuillez remplir ce champ. », « Veuillez saisir une adresse e-mail valide. », « Envoi en cours… », « Veuillez corriger les champs signalés. », « Votre panier est vide. », « Erreur inconnue. », « ✅ Commande validée ! Redirection… »). Logique inchangée.
-- Rappel (tour précédent) : `db.js`/`server.js` déjà migrés PostgreSQL ; `.env` et `.env.example` complétés avec `DATABASE_URL`.
+- **Constat** : `public/account.html` (header/footer/CSS, garde d'auth avec écran « Connexion requise », onglets suivi/historique/informations), `public/js/account.js` (timeline de suivi, appel `GET /api/orders/my-orders`, déconnexion) et la route protégée `GET /api/orders/my-orders` (`server.js` ~ligne 1151, via `getClient` Bearer) existaient déjà et étaient conformes. Le lien « Mon compte » vers `account.html` est injecté par `public/js/auth.js` (`renderNav`) quand l'utilisateur est connecté.
+- **`services/mailer.js`** : port SMTP normalisé `Number(process.env.SMTP_PORT) || 587` (secure inchangé : `=== 465`), ajout de `console.log('[MAIL] Envoi vers', email, …)` avant `sendMail` et `console.error('[MAIL ERROR]', err)` dans le catch (logs Render).
+- **`server.js`** : bloc d'envoi post-commande simplifié (`Promise.resolve().then(...)`), toujours non-bloquant après `res.status(201)` ; `nodemailer ^10.6.6` bien présent dans `package.json` et installé.
 
 ## 3) Commandes / tests qui fonctionnent
-- `node --check public/js/checkout.js` → OK ; `node --check db.js` / `node --check server.js` → OK.
-- Grep allemand (mots précis + caractères ä/ö/ü/ß via codes unicode) sur `checkout.html` et `checkout.js` → aucun résultat.
-- Test TCP localhost:5432 → KO (pas de PostgreSQL local), donc `npm start` échouera tant que `DATABASE_URL` ne pointe pas vers une base existante.
+- `node --check server.js`, `node --check services/mailer.js`, `node --check public/js/account.js` → OK.
+- `require('nodemailer')` → version 10.6.6 chargée.
+- `npm start` reste dépendant d'une PostgreSQL joignable (`DATABASE_URL`).
 
 ## 4) Prochaine étape exacte
-Optionnel : traduire le message allemand restant côté serveur dans `server.js` (~ligne 1332, `'Zahlungsmethode nicht unterstützt.'`, affiché au client si le moyen de paiement est rejeté), puis test navigateur de `/checkout.html`.
+Déployer sur Render et passer une commande de test pour vérifier dans les logs la trace `[MAIL] Envoi vers …` puis `[MAIL ERROR]` le cas échéant (SMTP_HOST/PORT/USER/PASS/FROM à configurer dans l'environnement Render).
 
 ## Dernière demande
-Traduire intégralement checkout.html et checkout.js de l'allemand vers le français sans toucher à la mise en page ni à la logique.
+Vérifier/compléter l'espace client (account.html, my-orders, barre de progression du statut) et les logs d'envoi d'e-mail SMTP ([MAIL]/[MAIL ERROR]).

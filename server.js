@@ -1507,19 +1507,15 @@ app.post('/api/orders', async (req, res) => {
     // après la réponse HTTP ; en cas d'échec SMTP (variables non configurées,
     // serveur injoignable…), la commande reste validée et l'écran de
     // confirmation s'affiche quand même — seule la console en est informée.
-    try {
-      sendOrderConfirmationEmail(order).catch((mailErr) => {
+    // Le mailer journalise lui-même « [MAIL] Envoi vers … » et « [MAIL ERROR] ».
+    Promise.resolve()
+      .then(() => sendOrderConfirmationEmail(order))
+      .catch((mailErr) => {
         console.error(
           '[orders] E-mail de confirmation non envoyé :',
           mailErr && mailErr.message ? mailErr.message : mailErr
         );
       });
-    } catch (mailErr) {
-      console.error(
-        '[orders] Erreur inattendue à la préparation de l\'e-mail :',
-        mailErr && mailErr.stack ? mailErr.stack : mailErr
-      );
-    }
   } catch (err) {
     res.status(500).json({ error: 'Erreur lors de la création de la commande.' });
   }

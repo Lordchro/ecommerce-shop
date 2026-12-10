@@ -44,9 +44,11 @@ let transporter = null;
 
 function getTransporter() {
   if (transporter) return transporter;
+  // Port normalisé en nombre : 587 (STARTTLS) par défaut, 465 = SSL.
+  const smtpPort = Number(process.env.SMTP_PORT) || 587;
   transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT),
+    port: smtpPort,
     secure: Number(process.env.SMTP_PORT) === 465, // 465 = SSL, 587 = STARTTLS
     auth: {
       user: process.env.SMTP_USER,
@@ -195,6 +197,14 @@ async function sendOrderConfirmationEmail(order) {
       return { ok: false, skipped: true, error: 'SMTP non configuré.' };
     }
 
+    // Trace visible dans les logs Render : destinataire + configuration SMTP.
+    // (Le port est relu ici car smtpPort est propre à getTransporter().)
+    console.log('[MAIL] Envoi vers', customer.email,
+      '(SMTP %s:%s, secure=%s)',
+      process.env.SMTP_HOST,
+      Number(process.env.SMTP_PORT) || 587,
+      Number(process.env.SMTP_PORT) === 465);
+
     const info = await getTransporter().sendMail({
       from: process.env.SMTP_FROM,
       to: customer.email,
@@ -206,6 +216,7 @@ async function sendOrderConfirmationEmail(order) {
     return { ok: true };
   } catch (err) {
     // Jamais bloquant pour la commande : simple journalisation.
+    console.error('[MAIL ERROR]', err);
     console.error(
       "[mail] Échec de l'envoi de l'e-mail de confirmation :",
       err && err.message ? err.message : err

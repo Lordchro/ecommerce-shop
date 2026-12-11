@@ -1,20 +1,19 @@
 # HANDOFF — TechShop
 
 ## 1) Objectif actuel
-Corriger le doublon d'affichage du bouton compte dans le header (icône personnage + avatar lettre côte à côte quand connecté) : TERMINÉ.
+Boutique e-commerce TechShop (Express + PostgreSQL) — dernière tâche : aligner la liste déroulante des catégories de l'admin sur celles du site client. TERMINÉ.
 
 ## 2) Ce qui vient d'être fait + fichiers modifiés
-- **`public/js/auth.js`** (`renderNav`) : rendu mutuellement exclusif — connecté → uniquement cercle avatar (initiale) + nom, le tout dans le lien `a.auth-user-link` vers `account.html` (+ `aria-current="page"` sur cette page) + bouton « Déconnexion » ; l'icône personnage n'est plus rendue (ancien lien `auth-account-link` supprimé). Déconnecté → uniquement l'icône personnage `.auth-button` (ouvre la modale). Ajout du helper `escapeHtml()` (anti-XSS sur nom/initiale).
-- **`public/css/layout.css`** : suppression des règles `.auth-user` et `.auth-account-link` (devenues obsolètes) ; ajout `.auth-user-link` (flex, hover, `aria-current`) ; responsive mobile : `.auth-account-link` retiré de la règle padding et `.auth-user-link { padding: 4px }` ajouté.
-- **`tests/auth-nav.test.js`** (nouveau) : test Node sans dépendance (shim DOM + `vm`) vérifiant les 2 états connecté/déconnecté + cas `account.html`.
+- **`public/admin.html`** : `<select id="category">` complété avec les 7 catégories du site client (Accessoires, Audio, Ordinateurs, Périphériques, Photo, Téléphones, Wearables). Les `value` passent des slugs minuscules (`audio`) aux libellés exacts stockés en base (`Audio`), ce qui corrige le pré-remplissage cassé en mode édition.
+- **`public/js/admin.js`** : `editProduct` ajoute dynamiquement l'option du `<select>` si la catégorie d'un produit existant est absente de la liste (donnée legacy type `peripheriques`), évitant sélection vide + échec de soumission.
+- Vérifications : `node --check public/js/admin.js` OK ; script temporaire de cohérence admin/client (7/7 catégories identiques, value=label) OK puis supprimé. Test live impossible : PostgreSQL non démarré localement (ECONNREFUSED sur DATABASE_URL). Le serveur (`server.js` POST/PUT /api/products) n'impose aucune whitelist de catégories → les 7 valeurs passent.
 
 ## 3) Commandes / tests qui fonctionnent
-- `node --check public/js/auth.js` → OK ; `node --check tests/auth-nav.test.js` → OK.
-- `node tests/auth-nav.test.js` → 3 tests passés (aucun doublon dans les deux états).
-- Aucune référence orpheline à `auth-account-link` dans `public/`.
+- `node --check public/js/admin.js` → OK.
+- `node server.js` nécessite `DATABASE_URL` PostgreSQL active (`.env`).
 
 ## 4) Prochaine étape exacte
-Ouvrir le site (ex. `npm start`) et vérifier visuellement le header connecté vs déconnecté sur desktop et mobile (avatar seul en mode connecté, icône personnage seule en mode déconnecté).
+Démarrer PostgreSQL (ou renseigner une `DATABASE_URL` reachable), lancer `node server.js`, puis dans admin.html créer/modifier un produit avec chaque catégorie pour valider de bout en bout. Optionnel : normaliser l'ancien produit `data/products.json` dont la catégorie `peripheriques` (sans accent) ne matche pas le filtre client `périphériques`.
 
 ## Dernière demande
-Supprimer le doublon icône personnage / avatar lettre du bouton compte du header avec affichage conditionnel exclusif connecté vs déconnecté.
+Compléter le select Catégorie de l'admin (Ordinateurs, Téléphones, Wearables + catégories du site client) et vérifier ajout/modification de produits.

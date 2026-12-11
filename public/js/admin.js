@@ -300,7 +300,21 @@ function exitEditMode() {
 function editProduct(product) {
     editingProductId = product.id;
     document.getElementById('name').value = product.name;
-    document.getElementById('category').value = product.category;
+
+    // Le <select> ne liste que les catégories standard du site client. Si un
+    // produit existant possède une catégorie absente de la liste (donnée
+    // legacy par ex.), on ajoute l'option à la volée pour que la valeur
+    // soit correctement pré-sélectionnée (sans quoi le select repart vide
+    // et l'envoi échoue sur le champ requis).
+    const categorySelect = document.getElementById('category');
+    if (product.category && !categorySelect.querySelector(`option[value="${CSS.escape(product.category)}"]`)) {
+        const option = document.createElement('option');
+        option.value = product.category;
+        option.textContent = product.category;
+        categorySelect.appendChild(option);
+    }
+    categorySelect.value = product.category;
+
     document.getElementById('price').value = product.price;
     document.getElementById('image').value = product.image || '';
     document.getElementById('description').value = product.description || '';

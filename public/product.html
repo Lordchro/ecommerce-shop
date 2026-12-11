@@ -121,7 +121,10 @@
 
       <p id="product-description" class="product-description"></p>
 
-      <!-- Sélecteur de variantes (boutons pilules) -->
+      <!-- Sélecteur de variantes (boutons pilules) : reconstruit à partir
+           des variantes de l'API par js/product.js (nom + pastille colorHex).
+           Le bloc est masqué si le produit n'a pas de variante ; les pilules
+           statiques ci-dessous ne servent que de contenu initial. -->
       <div class="variant-block">
         <span class="variant-label" id="variant-label">Couleur :</span>
         <div class="variant-pills" role="group" aria-labelledby="variant-label" id="variant-pills">

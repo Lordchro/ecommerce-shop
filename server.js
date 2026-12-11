@@ -84,10 +84,55 @@ function productFromRow(row) {
     onSale: row.on_sale === true,
     discountPercent: Number(row.discount_percent) || 0,
     colors: Array.isArray(row.colors) ? row.colors : [],
+    // Variantes (couleurs : nom, hex, prix, stock, image dédiée) et galerie
+    // d'images (angles de vue). Tableau vide = rétrocompatibilité : le
+    // front utilise alors price / stock / image de base du produit.
+    variants: Array.isArray(row.variants) ? row.variants : [],
+    images: Array.isArray(row.images) ? row.images : [],
     reviews: Array.isArray(row.reviews) ? row.reviews : [],
     createdAt: isoOrNull(row.created_at),
     updatedAt: isoOrNull(row.updated_at),
   };
+}
+
+// Nettoyage des URLs d'images (angles de vue) fournies par le client.
+// Accepte les http(s):// et les chemins relatifs (/img/…), chaîne par chaîne.
+// Renvoie null si la valeur fournie n'est pas un tableau.
+function sanitizeImages(list) {
+  if (!Array.isArray(list)) return null;
+  return list
+    .map((u) => (typeof u === 'string' ? u.trim().slice(0, 2000) : ''))
+    .filter((u) => u !== '' && (/^https?:\/\//i.test(u) || u.startsWith('/')))
+    .slice(0, 30);
+}
+
+// Nettoyage des variantes produit (couleurs) fournies par le client.
+// Format attendu : [{ name, colorHex, price, stock, image }]
+// - name       : nom de la couleur (obligatoire, 1-60 caractères)
+// - colorHex   : code couleur hex (#RRGGBB ou #RGB), sinon ''
+// - price      : nombre > 0 (obligatoire)
+// - stock      : entier >= 0 (0 par défaut)
+// - image      : URL spécifique à la couleur (facultatif)
+// Renvoie null si la valeur fournie n'est pas un tableau.
+function sanitizeVariants(list) {
+  if (!Array.isArray(list)) return null;
+  const result = [];
+  for (const v of list.slice(0, 50)) {
+    if (!v || typeof v !== 'object') continue;
+    const name = sanitizeText(v.name, 1, 60);
+    const price = Number(v.price);
+    if (!name || !Number.isFinite(price) || price <= 0) continue;
+    let colorHex = typeof v.colorHex === 'string' ? v.colorHex.trim() : '';
+    if (!/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(colorHex)) colorHex = '';
+    result.push({
+      name,
+      colorHex,
+      price: Math.round(price * 100) / 100,
+      stock: Math.max(0, Math.floor(Number(v.stock) || 0)),
+      image: boundedText(v.image, 2000),
+    });
+  }
+  return result;
 }
 
 // Comparaison en temps constant (évite les attaques temporelles sur la clé).
@@ -983,7 +1028,8 @@ app.get('/api/products/:id', async (req, res) => {
 // POST /api/products (ajoute un nouveau produit — réservé à l'admin)
 app.post('/api/products', requireAdmin, async (req, res) => {
   try {
-    const { name, category, price, image, description, stock } = req.body || {};
+    const { name, category, price, image, description, stock, variants, images } =
+      req.body || {};
     if (
       !name ||
       !category ||
@@ -996,10 +1042,29 @@ app.post('/api/products', requireAdmin, async (req, res) => {
       });
     }
 
+    // Variantes et galerie d'images (facultatives) : tableau [{ name,
+    // colorHex, price, stock, image }] et [url, …]. Absentes ou invalides
+    // → tableau vide (le produit utilise price/stock/image de base).
+    const safeVariants =
+      sanitizeVariants(variants === undefined ? [] : variants) || [];
+    const safeImages =
+      sanitizeImages(images === undefined ? [] : images) || [];
+    if (variants !== undefined && (!Array.isArray(variants) || safeVariants.length !== variants.length)) {
+      return res.status(400).json({
+        error:
+          'Variantes invalides : chaque variante requiert un name et un price > 0.',
+      });
+    }
+    if (images !== undefined && !Array.isArray(images)) {
+      return res
+        .status(400)
+        .json({ error: 'images doit être un tableau d’URLs.' });
+    }
+
     const inserted = await query(
       `INSERT INTO products
-         (name, category, price, image, description, stock, on_sale, discount_percent)
-       VALUES ($1, $2, $3, $4, $5, $6, FALSE, 0) RETURNING *`,
+         (name, category, price, image, description, stock, on_sale, discount_percent, variants, images)
+       VALUES ($1, $2, $3, $4, $5, $6, FALSE, 0, $7::jsonb, $8::jsonb) RETURNING *`,
       [
         name,
         category,
@@ -1008,6 +1073,8 @@ app.post('/api/products', requireAdmin, async (req, res) => {
           'https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?auto=format&fit=crop&w=600&q=80',
         description || '',
         Math.max(0, Math.floor(Number(stock) || 0)),
+        JSON.stringify(safeVariants),
+        JSON.stringify(safeImages),
       ]
     );
     res.status(201).json(normalizeSaleFields(productFromRow(inserted.rows[0])));
@@ -1026,7 +1093,7 @@ app.put('/api/products/:id', requireAdmin, async (req, res) => {
     if (!row) return res.status(404).json({ error: 'Produit introuvable.' });
     const product = normalizeSaleFields(productFromRow(row));
 
-    const { name, category, price, image, description, stock, onSale, discountPercent } =
+    const { name, category, price, image, description, stock, onSale, discountPercent, variants, images } =
       req.body || {};
 
     // Construction dynamique de l'UPDATE (seuls les champs fournis).
@@ -1055,6 +1122,30 @@ app.put('/api/products/:id', requireAdmin, async (req, res) => {
     if (stock !== undefined) {
       product.stock = Math.max(0, Math.floor(Number(stock) || 0));
       push('stock', product.stock);
+    }
+
+    // Variantes (couleurs : nom, hex, prix, stock, image) et galerie
+    // d'images (angles de vue) : champs optionnels, mis à jour seulement
+    // s'ils sont fournis. Absents → conservation des valeurs existantes
+    // (rétrocompatibilité avec les anciens clients de l'API).
+    if (variants !== undefined) {
+      const safeVariants = sanitizeVariants(variants);
+      if (safeVariants === null || safeVariants.length !== variants.length) {
+        return res.status(400).json({
+          error:
+            'Variantes invalides : tableau attendu, chaque variante requiert un name et un price > 0.',
+        });
+      }
+      push('variants', JSON.stringify(safeVariants));
+    }
+    if (images !== undefined) {
+      const safeImages = sanitizeImages(images);
+      if (safeImages === null) {
+        return res
+          .status(400)
+          .json({ error: 'images doit être un tableau d’URLs.' });
+      }
+      push('images', JSON.stringify(safeImages));
     }
 
     // Champs « solde » : onSale (booléen) et discountPercent (entier 0-99).

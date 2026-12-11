@@ -123,3 +123,61 @@
   font-weight: 600;
   color: var(--color-danger);
 }
+
+/* ============ Sections dynamiques du formulaire produit ============
+   « Angles de vue (Images) » et « Variantes (Couleurs & Prix) » :
+   listes de lignes ajoutables / supprimables à la volée. */
+.admin-field-hint { font-size: .78rem; color: var(--color-muted); }
+
+.admin-dynamic-section {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: .9rem 1rem;
+}
+.admin-dynamic-section legend {
+  font-size: .82rem;
+  font-weight: 600;
+  padding: 0 .35rem;
+}
+
+/* Ligne « URL d'image » : champ + aperçu miniature + bouton suppression */
+.admin-image-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.admin-image-row .admin-image-url { flex: 1; }
+.admin-image-preview {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+/* Ligne de variante : nom, couleur, prix, stock, image, suppression */
+.admin-variant-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.admin-variant-row .admin-variant-name { flex: 2 1 130px; min-width: 110px; }
+.admin-variant-row .admin-variant-color {
+  width: 40px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  cursor: pointer;
+}
+.admin-variant-row .admin-variant-price,
+.admin-variant-row .admin-variant-stock {
+  width: 95px;
+  flex: 0 1 95px;
+}
+.admin-variant-row .admin-variant-image { flex: 2 1 150px; min-width: 120px; }

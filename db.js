@@ -187,6 +187,8 @@ CREATE TABLE IF NOT EXISTS products (
   image TEXT NOT NULL DEFAULT '',
   stock INTEGER NOT NULL DEFAULT 0,
   colors JSONB NOT NULL DEFAULT '[]'::jsonb,
+  variants JSONB NOT NULL DEFAULT '[]'::jsonb,
+  images JSONB NOT NULL DEFAULT '[]'::jsonb,
   reviews JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   on_sale BOOLEAN NOT NULL DEFAULT FALSE,
@@ -261,6 +263,12 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_key ON users (username);
+
+-- Variantes produit (couleurs avec prix/stock/image dédiés) et galerie
+-- d'images (angles de vue). Défaut '[]' : les produits existants restent
+-- rétrocompatibles — sans variante, le price/stock/image de base s'appliquent.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS variants JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS images JSONB NOT NULL DEFAULT '[]'::jsonb;
 `;
 
 /* ---------- Initialisation des données (seed) ---------- */

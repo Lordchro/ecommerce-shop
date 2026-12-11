@@ -165,7 +165,31 @@
                         <div class="form-group">
                             <label for="stock">Stock</label>
                             <input type="number" id="stock" name="stock" value="10" min="0">
+                            <p class="admin-field-hint">Prix et stock de base : utilisés tant qu'aucune variante n'est définie ci-dessous.</p>
                         </div>
+
+                        <!-- ============ ANGLES DE VUE (GALERIE D'IMAGES) ============
+                             Plusieurs URLs d'images par produit (faces, dos,
+                             détails…). Chaque ligne dispose d'un aperçu
+                             miniature. La liste est envoyée dans « images ». -->
+                        <fieldset class="form-group admin-dynamic-section">
+                            <legend>Angles de vue (Images)</legend>
+                            <p class="admin-field-hint">Ajoutez les URLs des photos du produit (plusieurs angles de vue). L'aperçu se met à jour automatiquement.</p>
+                            <div id="product-images-list"></div>
+                            <button type="button" class="btn btn-ghost btn-small" id="add-image-button">＋ Ajouter une image</button>
+                        </fieldset>
+
+                        <!-- ============ VARIANTES (COULEURS & PRIX) ============
+                             Chaque ligne = une couleur avec son nom, son code
+                             hex, un prix, un stock et une image optionnelle.
+                             Sans variante, le prix / stock / image de base
+                             s'appliquent (rétrocompatibilité). -->
+                        <fieldset class="form-group admin-dynamic-section">
+                            <legend>Variantes (Couleurs &amp; Prix)</legend>
+                            <p class="admin-field-hint">Ajoutez une ligne par couleur disponible, avec un prix et un stock spécifiques. Laissez vide pour utiliser le prix et le stock de base.</p>
+                            <div id="product-variants-list"></div>
+                            <button type="button" class="btn btn-ghost btn-small" id="add-variant-button">＋ Ajouter une couleur</button>
+                        </fieldset>
 
                         <button type="submit" class="btn btn-primary" id="product-submit">Ajouter le produit</button>
                         <button type="button" class="btn btn-ghost" id="product-cancel-edit" hidden>Annuler la modification</button>

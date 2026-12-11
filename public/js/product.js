@@ -29,28 +29,41 @@
   }
 
   /**
-   * Prix effectif du produit : prix soldé si la solde est active
-   * (onSale && discountPercent > 0), sinon prix normal.
+   * Prix effectif : prix soldé si la solde est active
+   * (onSale && discountPercent > 0), sinon prix normal. Si une variante
+   * (couleur) est sélectionnée, c'est son prix qui sert de base.
    */
-  function getSalePrice(product) {
+  function getSalePrice(product, variant) {
+    const base = variant
+      ? Number(variant.price) || 0
+      : Number(product.price) || 0;
     const pct = Number(product.discountPercent) || 0;
     if (product.onSale && pct > 0) {
-      return Math.round(product.price * (1 - pct / 100) * 100) / 100;
+      return Math.round(base * (1 - pct / 100) * 100) / 100;
     }
-    return Number(product.price) || 0;
+    return base;
+  }
+
+  /** Stock effectif : stock de la variante sélectionnée, sinon stock de base. */
+  function getVariantStock(product) {
+    if (selectedVariant) return Number(selectedVariant.stock) || 0;
+    return Number(product.stock) || 0;
   }
 
   /** Met à jour l'affichage du prix (soldé ou non) sur la page détail. */
-  function renderSalePrice(product) {
+  function renderSalePrice(product, variant) {
     const priceEl = document.getElementById('product-price');
     const oldEl = document.getElementById('product-price-old');
     const badgeEl = document.getElementById('product-sale-badge');
     const pct = Number(product.discountPercent) || 0;
     const onSale = product.onSale && pct > 0;
-    if (priceEl) priceEl.textContent = formatPrice(getSalePrice(product));
+    const basePrice = variant
+      ? Number(variant.price) || 0
+      : Number(product.price) || 0;
+    if (priceEl) priceEl.textContent = formatPrice(getSalePrice(product, variant));
     if (oldEl) {
       oldEl.hidden = !onSale;
-      oldEl.textContent = onSale ? formatPrice(product.price) : '';
+      oldEl.textContent = onSale ? formatPrice(basePrice) : '';
     }
     if (badgeEl) {
       badgeEl.hidden = !onSale;
@@ -226,28 +239,10 @@
 
   /* ---------- État de la variante (couleur) sélectionnée ---------- */
 
-  // Couleur sélectionnée sur la fiche produit (transmise au panier).
-  let selectedColor = 'Noir';
-
-  /**
-   * Retourne l'image principale correspondant à une couleur donnée.
-   * - product.colorImages = { "Noir": url, "Argent": url, ... } si fourni ;
-   * - sinon product.imagesColors = [ { color, image }, ... ] ;
-   * - sinon : aucune variante image → la vue courante est conservée.
-   */
-  function getImageForColor(product, color) {
-    if (!product) return null;
-    if (product.colorImages && typeof product.colorImages === 'object') {
-      return product.colorImages[color] || null;
-    }
-    if (Array.isArray(product.imagesColors)) {
-      const found = product.imagesColors.find(function (v) {
-        return String(v.color).toLowerCase() === String(color).toLowerCase();
-      });
-      return (found && found.image) || null;
-    }
-    return null;
-  }
+  // Variante sélectionnée sur la fiche produit ({ name, colorHex, price,
+  // stock, image }) ou null : le produit utilise alors son prix, son stock
+  // et son image de base (rétrocompatibilité, produits sans variante).
+  let selectedVariant = null;
 
   /* ---------- Galerie : image principale + vignettes cliquables ---------- */
 
@@ -340,7 +335,6 @@
   /** Remplit la page avec le produit reçu de l'API. */
   function renderProduct(product) {
     lastProduct = product;
-    const stock = Number(product.stock) || 0;
 
     document.title = product.name + ' – TechShop';
 
@@ -363,66 +357,118 @@
       );
     }
 
-    /* ---------- Sélecteur de couleur (boutons pilules) ---------- */
-    // Réinitialise la couleur sélectionnée à la pilule active par défaut
-    // (première pilule portant .is-active dans le HTML, sinon « Noir »).
-    const variantPills = Array.prototype.slice.call(
-      document.querySelectorAll('#variant-pills .variant-pill')
+    /* ---------- Sélecteur de variantes (boutons pilules) ---------- */
+    // Construit à partir des variantes de l'API (product.variants :
+    // [{ name, colorHex, price, stock, image }]). Sans variante valide,
+    // le bloc est masqué : le produit utilise prix / stock / image de base.
+    const variants = (Array.isArray(product.variants) ? product.variants : []).filter(
+      function (v) {
+        return v && v.name && Number(v.price) > 0;
+      }
     );
-    const defaultPill = variantPills.find(function (pill) {
-      return pill.classList.contains('is-active');
-    });
-    selectedColor = (defaultPill && defaultPill.dataset.variant) || 'Noir';
+    selectedVariant = variants.length > 0 ? variants[0] : null;
 
-    variantPills.forEach(function (pill) {
-      pill.setAttribute('aria-pressed', pill.classList.contains('is-active') ? 'true' : 'false');
-      pill.addEventListener('click', function () {
-        // La pilule cliquée devient active, les autres reviennent au défaut
-        variantPills.forEach(function (other) {
-          const active = other === pill;
-          other.classList.toggle('is-active', active);
-          other.setAttribute('aria-pressed', active ? 'true' : 'false');
+    const variantBlock = document.querySelector('.variant-block');
+    const pillsContainer = document.getElementById('variant-pills');
+    if (variants.length === 0) {
+      if (variantBlock) variantBlock.hidden = true;
+    } else {
+      if (variantBlock) variantBlock.hidden = false;
+      if (pillsContainer) {
+        pillsContainer.innerHTML = '';
+        variants.forEach(function (variant, index) {
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.className = 'variant-pill' + (index === 0 ? ' is-active' : '');
+          pill.setAttribute('aria-pressed', index === 0 ? 'true' : 'false');
+
+          // Pastille de couleur si la variante a un code hex
+          if (variant.colorHex) {
+            const swatch = document.createElement('span');
+            swatch.className = 'variant-swatch';
+            swatch.style.background = variant.colorHex;
+            swatch.setAttribute('aria-hidden', 'true');
+            pill.appendChild(swatch);
+          }
+          pill.appendChild(document.createTextNode(variant.name));
+
+          pill.addEventListener('click', function () {
+            // La pilule cliquée devient active, les autres non
+            variants.forEach(function (other) {
+              const active = other === variant;
+              const el = pillsContainer.children[variants.indexOf(other)];
+              if (!el) return;
+              el.classList.toggle('is-active', active);
+              el.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            selectedVariant = variant;
+            refreshVariantUI();
+          });
+
+          pillsContainer.appendChild(pill);
         });
-        selectedColor = pill.dataset.variant || selectedColor;
+      }
+    }
 
-        // Change l'image principale si une variante image existe pour cette
-        // couleur ; sinon, l'image courante est conservée.
-        const galleryImg = document.querySelector('#product-gallery img');
-        const colorImage = getImageForColor(product, selectedColor);
-        if (galleryImg && colorImage) galleryImg.src = colorImage;
-      });
-    });
-
-    // Informations de base
+    // Informations de base (le badge stock est géré par refreshVariantUI)
     const titleEl = document.getElementById('product-title');
     const badgeEl = document.getElementById('product-badge');
     const descEl = document.getElementById('product-description');
     if (titleEl) titleEl.textContent = product.name;
-    if (badgeEl) {
-      badgeEl.className =
-        stock > 0 ? 'badge badge--category' : 'badge badge--out';
-      badgeEl.textContent =
-        stock > 0 ? 'En stock (' + stock + ')' : 'Indisponible';
-    }
-    renderSalePrice(product);
     if (descEl) descEl.textContent = product.description || '';
 
-    // Option de quantité d'achat : compteur − / + plafonné par le stock (max 10)
+    /* ---------- UI sensible à la variante : prix, stock, quantité ---------- */
+
+    // Option de quantité d'achat : compteur − / + plafonné par le stock de
+    // la variante sélectionnée (ou le stock de base), maximum 10.
     const qtyInput = document.getElementById('product-qty');
     const qtyMinus = document.getElementById('qty-minus');
     const qtyPlus = document.getElementById('qty-plus');
-    const maxQty = Math.min(10, Math.max(1, stock));
     let currentQty = 1;
 
     /** Applique une quantité au champ et met à jour l'état des boutons. */
     function setQty(value) {
+      const stock = getVariantStock(product);
+      const maxQty = Math.min(10, Math.max(1, stock));
       currentQty = Math.min(maxQty, Math.max(1, Math.floor(Number(value) || 1)));
       if (qtyInput) qtyInput.value = String(currentQty);
       if (qtyMinus) qtyMinus.disabled = stock === 0 || currentQty <= 1;
       if (qtyPlus) qtyPlus.disabled = stock === 0 || currentQty >= maxQty;
+      if (qtyInput && Number(qtyInput.value) > maxQty) {
+        qtyInput.value = String(maxQty);
+      }
     }
 
-    if (stock === 0) {
+    // Recalcule tout ce qui dépend de la variante sélectionnée : prix,
+    // badge de stock, plafond de quantité, bouton d'achat et image principale.
+    // (addBtn / buyNowBtn sont déclarés plus bas dans la même portée ;
+    // cette fonction n'est appelée qu'après leur initialisation.)
+    function refreshVariantUI() {
+      const stock = getVariantStock(product);
+
+      if (badgeEl) {
+        badgeEl.className =
+          stock > 0 ? 'badge badge--category' : 'badge badge--out';
+        badgeEl.textContent =
+          stock > 0 ? 'En stock (' + stock + ')' : 'Indisponible';
+      }
+      renderSalePrice(product, selectedVariant);
+      setQty(currentQty);
+      if (addBtn) {
+        addBtn.disabled = stock === 0;
+        addBtn.textContent = stock === 0 ? 'Indisponible' : '🛒 Ajouter au panier';
+      }
+      if (buyNowBtn) buyNowBtn.disabled = stock === 0;
+
+      // Image dédiée à la couleur sélectionnée (si fournie) : remplace la
+      // vue principale de la galerie.
+      if (selectedVariant && selectedVariant.image) {
+        const mainImg = document.querySelector('#product-gallery img');
+        if (mainImg) mainImg.src = selectedVariant.image;
+      }
+    }
+
+    if (getVariantStock(product) === 0) {
       setQty(1);
     } else {
       setQty(1);
@@ -431,37 +477,31 @@
       if (qtyInput) {
         // Saisie directe : bornée au stock, minimum 1
         qtyInput.addEventListener('change', function () { setQty(qtyInput.value); });
-        qtyInput.addEventListener('input', function () {
-          if (Number(qtyInput.value) > maxQty) qtyInput.value = String(maxQty);
-        });
       }
     }
 
     // Bouton « Ajouter au panier »
     const addBtn = document.getElementById('add-to-cart-btn');
     if (addBtn) {
-      if (stock === 0) {
-        addBtn.disabled = true;
-        addBtn.textContent = 'Indisponible';
-      } else {
-        addBtn.addEventListener('click', function () {
-          const quantity = qtyInput ? parseInt(qtyInput.value, 10) || 1 : 1;
-          // Ajoute au panier avec le prix soldé si la solde est active,
-          // ainsi que la couleur sélectionnée via le sélecteur de variantes.
-          const cartProduct = Object.assign({}, product, {
-            price: getSalePrice(product),
-            color: selectedColor,
-          });
-          const result = window.CartStore.addToCart(cartProduct, quantity);
-          if (!result.ok) {
-            alert(result.message);
-            return;
-          }
-          refreshCartCount();
-          showToast('✅ ' + quantity + ' × « ' + product.name + ' » ajouté au panier');
-          openCart();
+      addBtn.addEventListener('click', function () {
+        const quantity = qtyInput ? parseInt(qtyInput.value, 10) || 1 : 1;
+        // Ajoute au panier avec le prix de la variante sélectionnée (solde
+        // appliquée), son stock, son image dédiée et sa couleur.
+        const cartProduct = Object.assign({}, product, {
+          price: getSalePrice(product, selectedVariant),
+          stock: getVariantStock(product),
+          image: (selectedVariant && selectedVariant.image) || product.image,
+          color: selectedVariant ? selectedVariant.name : '',
         });
-      }
+        const result = window.CartStore.addToCart(cartProduct, quantity);
+        if (!result.ok) {
+          alert(result.message);
+          return;
+        }
+        refreshCartCount();
+        showToast('✅ ' + quantity + ' × « ' + product.name + ' » ajouté au panier');
+        openCart();
+      });
     }
 
     // Bouton « Acheter maintenant » : ajoute la quantité choisie au panier
@@ -469,29 +509,32 @@
     // vers l'accueil où se trouve le tunnel de commande (checkout).
     const buyNowBtn = document.getElementById('buy-now-btn');
     if (buyNowBtn) {
-      if (stock === 0) {
-        buyNowBtn.disabled = true;
-      } else {
-        buyNowBtn.addEventListener('click', function () {
-          const quantity = qtyInput ? parseInt(qtyInput.value, 10) || 1 : 1;
-          // La couleur sélectionnée est transmise avec l'article au panier.
-          const cartProduct = Object.assign({}, product, {
-            price: getSalePrice(product),
-            color: selectedColor,
-          });
-          const result = window.CartStore.addToCart(cartProduct, quantity);
-          if (!result.ok) {
-            alert(result.message);
-            return;
-          }
-          refreshCartCount();
-          showToast('✅ Redirection vers la caisse…');
-          setTimeout(function () {
-            window.location.href = 'index.html';
-          }, 600);
+      buyNowBtn.addEventListener('click', function () {
+        const quantity = qtyInput ? parseInt(qtyInput.value, 10) || 1 : 1;
+        // La variante sélectionnée (prix, stock, image, couleur) est
+        // transmise avec l'article au panier.
+        const cartProduct = Object.assign({}, product, {
+          price: getSalePrice(product, selectedVariant),
+          stock: getVariantStock(product),
+          image: (selectedVariant && selectedVariant.image) || product.image,
+          color: selectedVariant ? selectedVariant.name : '',
         });
-      }
+        const result = window.CartStore.addToCart(cartProduct, quantity);
+        if (!result.ok) {
+          alert(result.message);
+          return;
+        }
+        refreshCartCount();
+        showToast('✅ Redirection vers la caisse…');
+        setTimeout(function () {
+          window.location.href = 'index.html';
+        }, 600);
+      });
     }
+
+    // Premier affichage : applique l'état de la variante sélectionnée
+    // (badge de stock, prix, plafond de quantité, boutons d'achat).
+    refreshVariantUI();
   }
 
   /** Charge le produit via l'API à partir du paramètre ?id=. */
@@ -523,7 +566,7 @@
 
   // Devise changée depuis le menu Paramètres : on recalcule les prix affichés
   document.addEventListener('settings-updated', function () {
-    if (lastProduct) renderSalePrice(lastProduct);
+    if (lastProduct) renderSalePrice(lastProduct, selectedVariant);
     if (cartTotalEl && cartDrawer && cartDrawer.classList.contains('is-open')) {
       renderCartDrawer();
     }

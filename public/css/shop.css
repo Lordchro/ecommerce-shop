@@ -971,3 +971,14 @@ body { background-color: #f1f5f9; }
 
 /* Mode sombre : la flèche hérite des variables de thème (surface/texte),
    aucun ajustement supplémentaire nécessaire. */
+/* Pastille de couleur dans les pilules de variantes (fiche produit) :
+   affichage du colorHex de la variante, rempli en inline par product.js. */
+.variant-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, .25);
+  margin-right: 6px;
+  vertical-align: -1px;
+}

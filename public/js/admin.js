@@ -255,7 +255,11 @@ document.addEventListener('DOMContentLoaded', function () {
             price: parseFloat(formData.get('price')),
             image: formData.get('image') || undefined,
             description: formData.get('description') || '',
-            stock: parseInt(formData.get('stock')) || 0
+            stock: parseInt(formData.get('stock')) || 0,
+            // Galerie d'angles de vue et variantes (couleurs) : toujours
+            // envoyées (tableau vide = prix / stock / image de base par défaut).
+            images: collectImageUrls(),
+            variants: collectVariants()
         };
 
         const isEdit = editingProductId !== null;
@@ -283,7 +287,95 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     cancelButton.addEventListener('click', exitEditMode);
+
+    // --- Sections dynamiques du formulaire produit -------------------------
+    document.getElementById('add-image-button').addEventListener('click', () => addImageRow(''));
+    document.getElementById('add-variant-button').addEventListener('click', () => addVariantRow({}));
 });
+
+/* ---------- Produits : lignes dynamiques (images & variantes) ---------- */
+
+// Ajoute une ligne « URL d'image » dans la section « Angles de vue ».
+// Chaque ligne affiche un aperçu miniature mis à jour à la saisie.
+function addImageRow(url) {
+    const list = document.getElementById('product-images-list');
+    const row = document.createElement('div');
+    row.className = 'admin-image-row';
+    row.innerHTML = `
+        <input type="url" class="admin-image-url" placeholder="https://example.com/photo.jpg" aria-label="URL de l'image">
+        <img class="admin-image-preview" alt="Aperçu" hidden>
+        <button type="button" class="btn btn-danger btn-small" data-action="remove-image" aria-label="Supprimer cette image">✕</button>
+    `;
+    const input = row.querySelector('.admin-image-url');
+    const preview = row.querySelector('.admin-image-preview');
+    input.value = url || '';
+    // Aperçu miniature : affiché dès que l'URL est valide, l'image charge.
+    const refreshPreview = () => {
+        const value = input.value.trim();
+        if (value) {
+            preview.src = value;
+            preview.hidden = false;
+        } else {
+            preview.hidden = true;
+            preview.removeAttribute('src');
+        }
+    };
+    input.addEventListener('input', refreshPreview);
+    row.querySelector('[data-action="remove-image"]').addEventListener('click', () => row.remove());
+    list.appendChild(row);
+    refreshPreview();
+    return row;
+}
+
+// Récupère les URLs d'images saisies (lignes vides ignorées).
+function collectImageUrls() {
+    return Array.from(document.querySelectorAll('#product-images-list .admin-image-row .admin-image-url'))
+        .map(input => input.value.trim())
+        .filter(url => url !== '');
+}
+
+// Ajoute une ligne de variante produit : nom de couleur, sélecteur de
+// couleur, prix, stock et image optionnelle pour cette couleur.
+function addVariantRow(variant) {
+    const v = variant || {};
+    const list = document.getElementById('product-variants-list');
+    const row = document.createElement('div');
+    row.className = 'admin-variant-row';
+    row.innerHTML = `
+        <input type="text" class="admin-variant-name" placeholder="Nom (ex. Noir, Bleu)" aria-label="Nom de la couleur" maxlength="60">
+        <input type="color" class="admin-variant-color" aria-label="Code couleur" value="#333333">
+        <input type="number" class="admin-variant-price" placeholder="Prix (€)" aria-label="Prix de la variante" step="0.01" min="0.01">
+        <input type="number" class="admin-variant-stock" placeholder="Stock" aria-label="Stock de la variante" step="1" min="0">
+        <input type="url" class="admin-variant-image" placeholder="URL image (facultatif)" aria-label="Image de la variante">
+        <button type="button" class="btn btn-danger btn-small" data-action="remove-variant" aria-label="Supprimer cette variante">✕</button>
+    `;
+    row.querySelector('.admin-variant-name').value = v.name || v.colorName || '';
+    row.querySelector('.admin-variant-color').value = /^#[0-9a-fA-F]{6}$/.test(v.colorHex || '') ? v.colorHex : '#333333';
+    row.querySelector('.admin-variant-price').value = v.price !== undefined && v.price !== null && v.price !== '' ? v.price : '';
+    row.querySelector('.admin-variant-stock').value = v.stock !== undefined && v.stock !== null && v.stock !== '' ? v.stock : '';
+    row.querySelector('.admin-variant-image').value = v.image || '';
+    row.querySelector('[data-action="remove-variant"]').addEventListener('click', () => row.remove());
+    list.appendChild(row);
+    return row;
+}
+
+// Récupère les variantes saisies. Une ligne sans nom ni prix est ignorée ;
+// un prix absent retombe sur le prix de base, un stock absent sur 0.
+function collectVariants() {
+    return Array.from(document.querySelectorAll('#product-variants-list .admin-variant-row')).map(row => ({
+        name: row.querySelector('.admin-variant-name').value.trim(),
+        colorHex: row.querySelector('.admin-variant-color').value,
+        price: parseFloat(row.querySelector('.admin-variant-price').value) || 0,
+        stock: parseInt(row.querySelector('.admin-variant-stock').value) || 0,
+        image: row.querySelector('.admin-variant-image').value.trim()
+    })).filter(v => v.name !== '' && v.price > 0);
+}
+
+// Vide les deux sections dynamiques du formulaire produit.
+function clearProductDynamicSections() {
+    document.getElementById('product-images-list').innerHTML = '';
+    document.getElementById('product-variants-list').innerHTML = '';
+}
 
 /* ---------- Produits ---------- */
 
@@ -291,6 +383,7 @@ document.addEventListener('DOMContentLoaded', function () {
 function exitEditMode() {
     editingProductId = null;
     document.getElementById('product-form').reset();
+    clearProductDynamicSections();
     document.getElementById('product-form-title').textContent = 'Ajouter un nouveau produit';
     document.getElementById('product-submit').textContent = 'Ajouter le produit';
     document.getElementById('product-cancel-edit').hidden = true;
@@ -319,6 +412,20 @@ function editProduct(product) {
     document.getElementById('image').value = product.image || '';
     document.getElementById('description').value = product.description || '';
     document.getElementById('stock').value = product.stock;
+
+    // Angles de vue : galerie du produit ; si absente mais qu'une image de
+    // base existe, elle est pré-chargée comme première vue.
+    clearProductDynamicSections();
+    const galleryImages = Array.isArray(product.images) && product.images.length > 0
+        ? product.images
+        : (product.image ? [product.image] : []);
+    galleryImages.forEach(url => addImageRow(url));
+
+    // Variantes (couleurs) : une ligne par variante existante.
+    if (Array.isArray(product.variants)) {
+        product.variants.forEach(variant => addVariantRow(variant));
+    }
+
     document.getElementById('product-form-title').textContent = `Modifier le produit « ${product.name} »`;
     document.getElementById('product-submit').textContent = 'Enregistrer les modifications';
     document.getElementById('product-cancel-edit').hidden = false;

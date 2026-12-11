@@ -1,19 +1,22 @@
 # HANDOFF — TechShop
 
 ## 1) Objectif actuel
-Boutique e-commerce TechShop (Express + PostgreSQL) — dernière tâche : aligner la liste déroulante des catégories de l'admin sur celles du site client. TERMINÉ.
+Boutique e-commerce TechShop (Express + PostgreSQL) — dernière tâche : corriger la perte d'accès des comptes `admin` créés depuis le super admin après redémarrage/redéploiement (Render). TERMINÉ.
 
 ## 2) Ce qui vient d'être fait + fichiers modifiés
-- **`public/admin.html`** : `<select id="category">` complété avec les 7 catégories du site client (Accessoires, Audio, Ordinateurs, Périphériques, Photo, Téléphones, Wearables). Les `value` passent des slugs minuscules (`audio`) aux libellés exacts stockés en base (`Audio`), ce qui corrige le pré-remplissage cassé en mode édition.
-- **`public/js/admin.js`** : `editProduct` ajoute dynamiquement l'option du `<select>` si la catégorie d'un produit existant est absente de la liste (donnée legacy type `peripheriques`), évitant sélection vide + échec de soumission.
-- Vérifications : `node --check public/js/admin.js` OK ; script temporaire de cohérence admin/client (7/7 catégories identiques, value=label) OK puis supprimé. Test live impossible : PostgreSQL non démarré localement (ECONNREFUSED sur DATABASE_URL). Le serveur (`server.js` POST/PUT /api/products) n'impose aucune whitelist de catégories → les 7 valeurs passent.
+- **Causes du bug** : (1) admins legacy stockés uniquement dans `data/admins.json` (fichier éphémère sur Render, plus lu par le code) → perte définitive ; (2) sessions admin en mémoire (`Map`) → invalidées à chaque redémarrage ; (3) `requireAdmin` n'autorisait que le rôle `superadmin` (ou la permission `products`), pas le rôle `admin`.
+- **`db.js`** : table `admin_sessions` (FK `account_id` → `users`, ON DELETE CASCADE) + `MIGRATION_SQL` défensif (`ALTER TABLE ... IF NOT EXISTS` sur username/permissions/active + index unique username) + `migrateLegacyAdmins()` (migration idempotente de `data/admins.json` → `users`, hash scrypt conservé) appelée dans `initDb` avant `seedAdmin` + purge des sessions expirées. `seedAdmin` n'écrase jamais les admins existants (vérifié).
+- **`server.js`** : sessions admin persistées en PostgreSQL (`createSession`/`getSession` devenus async, tous les appelants mis à jour dont `requireAuth`, `requireAdmin`, `requireSuperAdmin`, `requirePermission`, `GET /api/orders`, `GET /api/orders/:id`) ; `requireAdmin` autorise désormais les rôles `admin` ET `superadmin` ; désactivation d'un compte (`PUT /api/admin/users/:id`) = révocation immédiate de ses sessions ; suppression = cascade SQL.
+- **Front (`public/js/admin.js`)** : aucun changement — le login renvoie bien `role: 'admin'` et le front ne le bloque pas.
+- Vérifications : `node --check db.js / server.js / public/js/admin.js / ecosystem.config.js` OK (exit 0) ; `node tests/auth-nav.test.js` OK. Test live impossible : PostgreSQL non démarré localement (DB KO).
 
 ## 3) Commandes / tests qui fonctionnent
-- `node --check public/js/admin.js` → OK.
+- `node --check db.js`, `node --check server.js` → OK.
+- `node tests/auth-nav.test.js` → OK.
 - `node server.js` nécessite `DATABASE_URL` PostgreSQL active (`.env`).
 
 ## 4) Prochaine étape exacte
-Démarrer PostgreSQL (ou renseigner une `DATABASE_URL` reachable), lancer `node server.js`, puis dans admin.html créer/modifier un produit avec chaque catégorie pour valider de bout en bout. Optionnel : normaliser l'ancien produit `data/products.json` dont la catégorie `peripheriques` (sans accent) ne matche pas le filtre client `périphériques`.
+Démarrer PostgreSQL (ou renseigner une `DATABASE_URL` reachable), lancer `node server.js`, vérifier dans les logs « Compte admin legacy « 052001 » migré », puis : connexion avec ce compte, redémarrer le serveur et confirmer que la session (token) survit, et qu'un compte rôle `admin` sans permission `products` peut toujours créer/modifier un produit.
 
 ## Dernière demande
-Compléter le select Catégorie de l'admin (Ordinateurs, Téléphones, Wearables + catégories du site client) et vérifier ajout/modification de produits.
+Diagnostiquer et corriger la perte d'accès des comptes admin créés depuis le super admin après redémarrage/redéploiement (persistance PostgreSQL, rôles admin/superadmin, sessions).

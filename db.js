@@ -16,6 +16,8 @@
 'use strict';
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { Pool } = require('pg');
 
 const connectionString = process.env.DATABASE_URL;
@@ -230,6 +232,35 @@ CREATE TABLE IF NOT EXISTS tickets (
   internal_note TEXT NOT NULL DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Sessions admin : persistées dans PostgreSQL (au lieu d'une Map en mémoire)
+-- pour survivre aux redémarrages / redéploiements du serveur (Render efface
+-- la mémoire à chaque déploiement). La suppression d'un compte supprime
+-- en cascade ses sessions (FK account_id ON DELETE CASCADE).
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token TEXT PRIMARY KEY,
+  account_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  permissions JSONB NOT NULL DEFAULT '[]'::jsonb,
+  expires_at BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS admin_sessions_expires_at_idx ON admin_sessions (expires_at);
+`;
+
+/* ---------- Migration défensive (bases déjà existantes) ---------- */
+
+// Une base créée par une version antérieure du schéma peut ne pas avoir les
+// colonnes nécessaires aux comptes admin hiérarchisés. « IF NOT EXISTS »
+// rend ces ajouts idempotents : aucun effet si les colonnes / l'index
+// existent déjà. L'index unique sur username permet la déduplication des
+// comptes legacy (data/admins.json → users).
+const MIGRATION_SQL = `
+ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_key ON users (username);
 `;
 
 /* ---------- Initialisation des données (seed) ---------- */
@@ -291,15 +322,83 @@ async function seedAdmin() {
   console.log(`[db] Compte admin par défaut créé : « ${username} ».`);
 }
 
+/* ---------- Migration des comptes legacy (data/admins.json) ---------- */
+
+// Comptes historiques : les admins créés avant la migration PostgreSQL
+// étaient écrits dans data/admins.json. Sur un hébergeur au système de
+// fichiers éphémère (Render, Docker…), ce fichier est effacé à chaque
+// déploiement / redémarrage et le code actuel ne lit plus que la table
+// « users » : ces comptes perdaient définitivement leur accès. On les migre
+// ici de façon idempotente (un compte déjà présent dans « users » est
+// ignoré), en réutilisant le même format de hash scrypt « sel:hash ».
+async function migrateLegacyAdmins() {
+  const filePath = path.join(__dirname, 'data', 'admins.json');
+  if (!fs.existsSync(filePath)) return;
+
+  let accounts;
+  try {
+    accounts = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch (err) {
+    console.error(
+      '[db] Impossible de lire data/admins.json pour la migration :',
+      err && err.message ? err.message : err
+    );
+    return;
+  }
+  if (!Array.isArray(accounts)) return;
+
+  const VALID_ADMIN_ROLES = ['superadmin', 'admin', 'support'];
+  for (const account of accounts) {
+    if (!account || !account.username || !account.passwordHash) continue;
+
+    const existing = await query(
+      'SELECT 1 FROM users WHERE username = $1 LIMIT 1',
+      [account.username]
+    );
+    if (existing.rows.length > 0) continue; // déjà migré ou existant
+
+    await query(
+      `INSERT INTO users (name, username, password_hash, role, permissions, active)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
+      [
+        account.username,
+        account.username,
+        account.passwordHash,
+        VALID_ADMIN_ROLES.includes(account.role) ? account.role : 'admin',
+        JSON.stringify(
+          Array.isArray(account.permissions) ? account.permissions : []
+        ),
+        account.active !== false,
+      ]
+    );
+    console.log(
+      `[db] Compte admin legacy « ${account.username} » migré (data/admins.json → PostgreSQL).`
+    );
+  }
+}
+
 /**
- * Crée les tables si besoin puis initialise les données (catalogue +
- * compte admin). Appelée au démarrage de server.js avant app.listen().
+ * Crée les tables si besoin, applique les migrations défensives puis
+ * initialise les données (catalogue, migration des admins legacy, compte
+ * par défaut). Appelée au démarrage de server.js avant app.listen().
+ *
+ * NB : seedAdmin() ne crée le compte par défaut que si AUCUN compte avec un
+ * username n'existe — il n'écrase ni ne réinitialise jamais les admins
+ * existants (créés depuis le panneau super admin ou migrés du JSON legacy).
  */
 async function initDb() {
   await query(SCHEMA_SQL);
+  // Colonnes défensives pour les bases créées avant le schéma multi-comptes.
+  await query(MIGRATION_SQL);
   console.log('[db] Schéma PostgreSQL vérifié/créé.');
   await seedProducts();
+  // Migration legacy avant seedAdmin : les comptes trouvés dans
+  // data/admins.json comptent comme admins existants et empêchent la
+  // recréation du compte par défaut.
+  await migrateLegacyAdmins();
   await seedAdmin();
+  // Purge des sessions admin expirées (persistance entre redémarrages).
+  await query('DELETE FROM admin_sessions WHERE expires_at < $1', [Date.now()]);
 }
 
 module.exports = {

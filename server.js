@@ -99,15 +99,23 @@ function safeCompare(a, b) {
 }
 
 // Middleware : protège les routes d'écriture des produits (POST/PUT/DELETE).
-// 1) Session Bearer : Super Admin (tous droits) ou compte avec la permission
-//    « products » (attribuée par le Super Admin depuis l'onglet Équipe & Accès).
+// 1) Session Bearer : rôles « superadmin » ET « admin » (tous deux autorisés),
+//    ou compte avec la permission « products » (attribuée par le Super Admin
+//    depuis l'onglet Équipe & Accès).
 // 2) Repli (compat) : clé admin envoyée par le front dans le header
 //    "x-admin-key", comparée à process.env.ADMIN_KEY (fichier .env).
-function requireAdmin(req, res, next) {
-  const session = getSession(req);
+async function requireAdmin(req, res, next) {
+  let session = null;
+  try {
+    session = await getSession(req);
+  } catch (err) {
+    console.error('[admin] Échec de vérification de la session :', err);
+    return res.status(500).json({ error: 'Vérification de session impossible.' });
+  }
   if (
     session &&
     (session.role === 'superadmin' ||
+      session.role === 'admin' ||
       (Array.isArray(session.permissions) &&
         session.permissions.includes('products')))
   ) {
@@ -144,8 +152,10 @@ const VALID_ROLES = ['superadmin', 'admin', 'support'];
 const VALID_PERMISSIONS = ['products', 'sales', 'support'];
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // durée de vie d'une session : 8 h
 
-// Sessions en mémoire : token -> { accountId, role, permissions, expiresAt }
-const sessions = new Map();
+// Sessions admin : persistées dans PostgreSQL (table « admin_sessions ») au
+// lieu d'une Map en mémoire, pour survivre aux redémarrages / redéploiements
+// du serveur (Render efface la mémoire et le disque à chaque déploiement).
+// token -> { accountId, role, permissions, expiresAt }
 
 // Retire les champs sensibles avant de renvoyer un compte admin au front.
 function sanitizeAdmin(row) {
@@ -159,29 +169,51 @@ function sanitizeAdmin(row) {
   };
 }
 
-function createSession(account) {
+// Crée une session admin et la persiste dans PostgreSQL. « account » est une
+// ligne de « users » (petit compte) ou l'objet synthétique
+// { id: 'superadmin', role, permissions } pour le Super Admin via ADMIN_KEY.
+async function createSession(account) {
   const token = crypto.randomBytes(32).toString('hex');
-  sessions.set(token, {
-    accountId: account.id ?? 'superadmin',
-    role: account.role,
-    permissions: account.permissions || [],
-    expiresAt: Date.now() + SESSION_TTL_MS,
-  });
+  const expiresAt = Date.now() + SESSION_TTL_MS;
+  // Le Super Admin via ADMIN_KEY n'a pas d'id en base « users » :
+  // account_id reste NULL.
+  const accountId = typeof account.id === 'number' ? account.id : null;
+  await query(
+    `INSERT INTO admin_sessions (token, account_id, role, permissions, expires_at)
+     VALUES ($1, $2, $3, $4::jsonb, $5)`,
+    [
+      token,
+      accountId,
+      account.role,
+      JSON.stringify(Array.isArray(account.permissions) ? account.permissions : []),
+      expiresAt,
+    ]
+  );
   return token;
 }
 
 // Récupère la session valide à partir du header « Authorization: Bearer <token> ».
-function getSession(req) {
+// Lecture en PostgreSQL : la session reste valide après un redémarrage du serveur.
+async function getSession(req) {
   const header = req.headers['authorization'] || '';
   if (!header.startsWith('Bearer ')) return null;
   const token = header.slice(7);
-  const session = sessions.get(token);
-  if (!session) return null;
-  if (Date.now() > session.expiresAt) {
-    sessions.delete(token);
+  const result = await query(
+    'SELECT * FROM admin_sessions WHERE token = $1 LIMIT 1',
+    [token]
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  if (Date.now() > Number(row.expires_at)) {
+    await query('DELETE FROM admin_sessions WHERE token = $1', [token]);
     return null;
   }
-  return session;
+  return {
+    accountId: row.account_id,
+    role: row.role,
+    permissions: Array.isArray(row.permissions) ? row.permissions : [],
+    expiresAt: Number(row.expires_at),
+  };
 }
 // POST /api/admin/login — connexion par identifiants (petits comptes)
 // ou par clé Super Admin (ADMIN_KEY du fichier .env).
@@ -194,7 +226,7 @@ app.post('/api/admin/login', async (req, res) => {
     const expectedKey = process.env.ADMIN_KEY;
     if (adminKey && expectedKey && safeCompare(adminKey, expectedKey)) {
       const permissions = [...VALID_PERMISSIONS];
-      const token = createSession({
+      const token = await createSession({
         id: 'superadmin',
         role: 'superadmin',
         permissions,
@@ -236,7 +268,7 @@ app.post('/api/admin/login', async (req, res) => {
         .json({ error: 'Identifiants invalides ou compte désactivé.' });
     }
 
-    const token = createSession(account);
+    const token = await createSession(account);
     res.json({
       token,
       role: account.role,
@@ -249,8 +281,14 @@ app.post('/api/admin/login', async (req, res) => {
 });
 
 // Middleware : vérifie le token de session (Bearer) et l'attache à req.session.
-function requireAuth(req, res, next) {
-  const session = getSession(req);
+async function requireAuth(req, res, next) {
+  let session = null;
+  try {
+    session = await getSession(req);
+  } catch (err) {
+    console.error('[admin] Échec de vérification de la session :', err);
+    return res.status(500).json({ error: 'Vérification de session impossible.' });
+  }
   if (!session) {
     return res.status(401).json({ error: 'Session invalide ou expirée.' });
   }
@@ -259,8 +297,14 @@ function requireAuth(req, res, next) {
 }
 
 // Middleware : réservé au Super Admin (session superadmin ou clé x-admin-key).
-function requireSuperAdmin(req, res, next) {
-  const session = getSession(req);
+async function requireSuperAdmin(req, res, next) {
+  let session = null;
+  try {
+    session = await getSession(req);
+  } catch (err) {
+    console.error('[admin] Échec de vérification de la session :', err);
+    return res.status(500).json({ error: 'Vérification de session impossible.' });
+  }
   if (session && session.role === 'superadmin') {
     req.session = session;
     return next();
@@ -282,8 +326,14 @@ function requireSuperAdmin(req, res, next) {
 // Middleware : fabrique un garde qui vérifie la permission requise pour la route.
 // Le Super Admin passe toujours ; les autres comptes doivent avoir la permission.
 function requirePermission(permission) {
-  return (req, res, next) => {
-    const session = getSession(req);
+  return async (req, res, next) => {
+    let session = null;
+    try {
+      session = await getSession(req);
+    } catch (err) {
+      console.error('[admin] Échec de vérification de la session :', err);
+      return res.status(500).json({ error: 'Vérification de session impossible.' });
+    }
     if (!session) {
       return res.status(401).json({ error: 'Session invalide ou expirée.' });
     }
@@ -421,6 +471,13 @@ app.put('/api/admin/users/:id', requireSuperAdmin, async (req, res) => {
        WHERE id = $${idx} AND username IS NOT NULL RETURNING *`,
       [...values, Number(req.params.id)]
     );
+    // Désactiver un compte révoque immédiatement ses sessions actives
+    // (sinon elles resteraient valides jusqu'à 8 h après désactivation).
+    if (active === false) {
+      await query('DELETE FROM admin_sessions WHERE account_id = $1', [
+        Number(req.params.id),
+      ]);
+    }
     res.json(sanitizeAdmin(updated.rows[0]));
   } catch (err) {
     res
@@ -432,6 +489,8 @@ app.put('/api/admin/users/:id', requireSuperAdmin, async (req, res) => {
 // DELETE /api/admin/users/:id — supprime un compte — Super Admin.
 app.delete('/api/admin/users/:id', requireSuperAdmin, async (req, res) => {
   try {
+    // La suppression du compte supprime en cascade ses sessions
+    // (FK admin_sessions.account_id ON DELETE CASCADE).
     const deleted = await query(
       'DELETE FROM users WHERE id = $1 AND username IS NOT NULL',
       [Number(req.params.id)]
@@ -1120,7 +1179,7 @@ async function loadOrdersWithItems(whereSql, params) {
 // - sans session valide : 401.
 app.get('/api/orders', async (req, res) => {
   try {
-    const session = getSession(req);
+    const session = await getSession(req);
     const isStaff =
       !!session &&
       (session.role === 'superadmin' ||
@@ -1171,7 +1230,7 @@ app.get('/api/orders/my-orders', async (req, res) => {
 // e-mail du checkout) ou au staff (superadmin / permission « sales »).
 app.get('/api/orders/:id', async (req, res) => {
   try {
-    const session = getSession(req);
+    const session = await getSession(req);
     const isStaff =
       !!session &&
       (session.role === 'superadmin' ||

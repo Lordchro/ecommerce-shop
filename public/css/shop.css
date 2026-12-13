@@ -705,6 +705,19 @@ body { background-color: #f1f5f9; }
    complet pour éviter que la barre de filtres passe sous le header. */
 .home-bento[hidden] ~ .catalogue { padding-top: calc(var(--header-height) + 24px); }
 
+/* Mobile < 768px : le padding-top du body (--header-height = 232px sur les
+   pages avec barre de catégories, voir layout.css) compense déjà TOUT le
+   header fixe, y compris la barre catégories + tri. Les compensations
+   additionnelles ci-dessus (margin-top de .home-bento, padding-top de
+   .catalogue) s'ajoutaient à celle-ci et créaient un grand espace vide
+   (~230px) entre la barre « Trier par » et la première carte produit.
+   On ne garde qu'un espacement compact de 16px ; desktop inchangé. */
+@media (max-width: 767px) {
+  .home-bento { margin-top: 0; }
+  .home-bento ~ .catalogue { padding-top: 16px; }
+  .home-bento[hidden] ~ .catalogue { padding-top: 16px; }
+}
+
 /* ---------- Bandeau horizontal de promos (deals-strip) ---------- */
 .deals-strip {
   max-width: 1200px;

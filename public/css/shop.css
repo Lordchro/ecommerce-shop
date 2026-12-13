@@ -853,9 +853,13 @@ body { background-color: #f1f5f9; }
 .bento-card .bento-card-arrow:hover { background: var(--color-primary-soft); }
 
 /* ---------- Sous-grille 2x2 de vignettes dans chaque carte ---------- */
+/* minmax(0, 1fr) (et non 1fr) : les items de grille ont min-width: auto par
+   défaut — un libellé long en nowrap (« Enceinte Bluetooth Max ») forçait
+   alors la colonne droite à dépasser du cadre blanc de la carte sur mobile.
+   minmax(0, …) permet aux colonnes de rétrécir et à l'ellipsis de s'appliquer. */
 .bento-subgrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -869,6 +873,10 @@ body { background-color: #f1f5f9; }
   padding: 0;
   text-align: center;
   cursor: pointer;
+  /* Laisse la vignette se rétrécir sous sa largeur de contenu (débordement
+     corrigé) ; stretch (défaut) garde les deux colonnes alignées en haut. */
+  min-width: 0;
+  align-items: stretch;
 }
 .bento-tile .bento-tile-media {
   aspect-ratio: 1 / 1;
@@ -904,6 +912,11 @@ body { background-color: #f1f5f9; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* Le label ne doit jamais imposer sa largeur min-content à la colonne
+     (sinon la vignette de droite déborde de la carte) ; break-word en
+     filet de sécurité si le nowrap est un jour retiré. */
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 /* Fonds pastel doux par carte ; accents plus soutenus pour les cartes promos */
